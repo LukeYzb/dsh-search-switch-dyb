@@ -13,7 +13,7 @@
 
 ## 0. 代码仓库（已完成）
 
-仓库已建好并推送过：`git@codehub.devcloud.cn-north-4.huaweicloud.com:b4473ce753cd4612a33af528532fd6c3/dsh-conversation-toolkit-dyb.git`（华为 CodeHub，默认分支 `master`）。`package.json` 的 `homepage` / `repository` / `bugs` 已指向它，`LICENSE` 署名是 `yuzhibin`。
+仓库已建好并推送过：`git@codehub.devcloud.cn-north-4.huaweicloud.com:b4473ce753cd4612a33af528532fd6c3/dsh-conversation-toolkit-dyb.git`（华为 CodeHub，默认分支 `main`，日常开发用 `snbc_win`）。`package.json` 的 `homepage` / `repository` / `bugs` 已指向它，`LICENSE` 署名是 `yuzhibin`。
 
 之后改动照常走：
 
@@ -68,11 +68,11 @@ powershell -ExecutionPolicy Bypass -File plugins\dsh-conversation-toolkit-dyb\sc
 
 ## 3. 代码仓库（已完成，CodeHub）
 
-`master` 已在 CodeHub 上，见第 0 节。`snbc_win` 是日常开发分支。剩下要做的是**收录前提**：华为 CodeHub 仓库没有 GitHub topic，生态目录站（`awesome-dsh-plugin` 的 `dsh-plugin` topic 扫描、dshfind/dshbase 等）目前只认 GitHub。所以要在生态里被发现，还是需要一份 GitHub 镜像仓库：
+`main` 是 CodeHub 上的默认分支（见第 0 节），`snbc_win` 是日常开发分支。剩下要做的是**收录前提**：华为 CodeHub 仓库没有 GitHub topic，生态目录站（`awesome-dsh-plugin` 的 `dsh-plugin` topic 扫描、dshfind/dshbase 等）目前只认 GitHub。所以要在生态里被发现，还是需要一份 GitHub 镜像仓库：
 
 ```powershell
 git remote add github https://github.com/<OWNER>/dsh-conversation-toolkit-dyb.git
-git push github master
+git push github main
 ```
 
 然后给 GitHub 仓库加 topic：**`dsh-plugin`**（生态雷达靠它扫）。
