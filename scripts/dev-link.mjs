@@ -31,6 +31,14 @@ function isPackageDir(dir) {
 	}
 }
 
+function isLink(file) {
+	try {
+		return fs.lstatSync(file).isSymbolicLink();
+	} catch {
+		return false;
+	}
+}
+
 function safeExec(command, args) {
 	try {
 		return execFileSync(command, args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
@@ -84,29 +92,25 @@ function candidates() {
 	return found;
 }
 
-if (fs.existsSync(target) || isLink(target)) {
-	try {
-		const resolved = fs.realpathSync(target);
-		if (isPackageDir(resolved)) {
-			console.log(`✔ ${PACKAGE} 已链接到 ${resolved}`);
-			process.exit(0);
-		}
-	} catch {
-		/* fall through to the repair message */
-	}
+if (isPackageDir(target)) {
+	console.log(`✔ ${PACKAGE} 已可用：${fs.realpathSync(target)}`);
+	process.exit(0);
+}
+
+if (isLink(target)) {
 	console.error(
-		`✖ ${target} 已存在，但不是指向 ${PACKAGE} 的链接。\n` +
+		`✖ ${target} 是指向别处的链接。\n` +
 			"  先删掉它（它只是本地开发链接，不在 git 里），再重跑本脚本。",
 	);
 	process.exit(2);
 }
 
-function isLink(file) {
-	try {
-		return fs.lstatSync(file).isSymbolicLink();
-	} catch {
-		return false;
-	}
+if (fs.existsSync(target)) {
+	console.error(
+		`✖ ${target} 已存在，但不是 ${PACKAGE}。\n` +
+			"  先删掉它（它只是本地依赖目录，不在 git 里），再重跑本脚本。",
+	);
+	process.exit(2);
 }
 
 const source = candidates().find((candidate) => isPackageDir(candidate));
