@@ -1,10 +1,14 @@
 {
   "name": "dsh-conversation-toolkit-dyb",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "One plugin, four switchable conversation tweaks: find in the current session, fuzzy @ candidates, drag the composer height, and move decision buttons to the left.",
   "type": "module",
   "license": "MIT",
   "author": "yuzhibin",
+  "scripts": {
+    "dev:link": "node scripts/dev-link.mjs",
+    "test": "node test/test-toolkit.js && node test/test-full.js"
+  },
   "keywords": [
     "dsh-plugin",
     "dsh",

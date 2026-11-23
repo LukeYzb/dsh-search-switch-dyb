@@ -6,8 +6,8 @@
  * 面板拖拽与键盘 / @ 模糊（子序列、多词、排序、去重、近似标记、文件行保留、开关）/
  * 规模与耗时粗测。
  *
- * 运行（jsdom）：
- *   cd .devtest && npm install ... && node test-full.js
+ * 运行（jsdom）：先在 test/ 安装依赖（见 test-toolkit.js 头部），再执行
+ *   node test/test-full.js（在仓库根目录或 test/ 均可）
  */
 const fs = require("node:fs");
 const path = require("node:path");

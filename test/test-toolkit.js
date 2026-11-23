@@ -1,13 +1,13 @@
 /**
- * jsdom 测试：dsh-conversation-toolkit-dyb —— 一个包、三个开关、三个功能。
- * 覆盖：模块形状 / 三个槽位注册 / 四个样式片段 / 设置行三个开关 /
+ * jsdom 测试：dsh-conversation-toolkit-dyb —— 一个包、四个开关、四个功能。
+ * 覆盖：模块形状 / 三个槽位注册 / 四个样式片段 / 设置行四个开关 /
  * 开关对功能的影响（样式段装卸、把手消失、放大镜消失、Ctrl+F 让给浏览器）/
  * 搜索命中与噪声过滤 / 折叠展开 / 面板高度拖动与记忆。
  *
- * 首次运行前先装依赖：
- *   npm install --no-audit --no-fund --registry https://registry.npmmirror.com `
- *     --cache .\.npm-cache react@18.3.1 react-dom@18.3.1 jsdom@24
- * 运行：node test-toolkit.js
+ * 首次运行前在仓库根目录：
+ *   node scripts/dev-link.mjs
+ *   cd test && npm install --no-audit --no-fund --registry https://registry.npmjs.org
+ * 运行：node test/test-toolkit.js（在仓库根目录或 test/ 均可）
  */
 const { JSDOM } = require("jsdom");
 

@@ -25,7 +25,7 @@
 
 ## 另外两个（有同类，但我们这版更顺手）
 
-**3. 搜索当前会话** — `Ctrl+F` / 会话头部放大镜，面板落在内容区左上角，**下沿可拖高度**。
+**3. 搜索当前会话** — `Ctrl+F` / macOS `⌘F` / 会话头部放大镜，面板落在内容区左上角，**下沿可拖高度**。
 
 - 精确命中优先；开了「模糊匹配」时再补「字与字之间最多隔 5 个字符」的近似命中，标「近似」；
 - 命中折叠内容会自动展开（派发 `beforematch`，让宿主自己展开再滚过去）；
@@ -43,9 +43,22 @@
 
 ## 安装
 
+发布版（npm）：
+
 ```bash
-dsh plugin --profile web add dsh-conversation-toolkit-dyb
+dsh plugin --profile web add dsh-conversation-toolkit-dyb --registry https://registry.npmjs.org
 ```
+
+本机开发（macOS，源码目录以 `link:` 方式接入）：
+
+```bash
+git clone --branch mac git@codehub.devcloud.cn-north-4.huaweicloud.com:b4473ce753cd4612a33af528532fd6c3/dsh-conversation-toolkit-dyb.git
+cd dsh-conversation-toolkit-dyb
+dsh plugin --profile web add "$PWD" --registry https://registry.npmjs.org
+node scripts/dev-link.mjs        # 让宿主半边与测试解析 @deepseek-ai/schemastery
+```
+
+也可以在「设置 → 插件 → 添加插件」里选本目录，效果相同。装完刷新页面或重启 DSH 均可；rc.5 的 client-hmr 会把新启用的插件图推给已经打开的页面，但宿主半边（`index.js` 等）的改动仍需重启或重开插件（见「开发」）。完整设备清单见 [NEW-DEVICE.md](./NEW-DEVICE.md)。
 
 要求 `dsh >= 0.2.2-rc.1 < 0.3.0` 与 Web GUI。无构建步骤、不联网、不调模型。
 
@@ -63,7 +76,7 @@ dsh plugin --profile web add dsh-conversation-toolkit-dyb
 - `test/test-toolkit.js`（75 项）：模块形状、三个槽位、四个样式片段；设置行四个开关 + 恢复默认；逐个关掉功能后的 DOM/CSS 变化；搜索（精确 + 5 字内近似、多词、折叠展开、面板拖动与记忆）；历史加载；`@` 模糊。
 - `test/test-full.js`（110 项）：包元数据与发布形态；宿主 `Config` schema；宿主配置优先与旧键迁移；5/6 字间隔边界；高亮段数；开关矩阵；输入框高度；确认按钮样式；300 条消息下的耗时；恢复默认写宿主。
 
-未验证的是真实浏览器里的观感（设置行排版、按钮间距、拖拽手感）——刷新后看一眼。
+未验证的是真实浏览器里的观感（设置行排版、按钮间距、拖拽手感）——刷新页面后看一眼（必要时重启 DSH）。本机复核环境：macOS 15.6 / arm64、Node 24.19.0、DSH 0.2.2-rc.5，两套测试同样全绿。
 
 ## 已知脆弱点
 
@@ -71,12 +84,24 @@ dsh plugin --profile web add dsh-conversation-toolkit-dyb
 
 ## 开发
 
-工作区已加进 profile 的 HMR 监听列表（`cordis.patch.yml` 的 `hmr.root`），改 `client.js` 刷新即可；改 `index.js`（宿主半边的 `Config`）需要让插件重载一次（插件页关再开）。
+macOS 设备工作分支是 `mac`（`0.1.1`）；`main` 与 `snbc_win` 当前都指向 `0.1.0` 的同一提交，是 Windows 设备的基线。`0.1.1` 只做 macOS 适配：快捷键提示按平台显示 `⌘F`、本地依赖链接脚本 `scripts/dev-link.mjs`、发布脚本 `scripts/publish.sh` 和设备文档 [NEW-DEVICE.md](./NEW-DEVICE.md)，四个功能本身不变。
 
-跑测试：
+首次开发准备与测试：
 
-```powershell
+```bash
+node scripts/dev-link.mjs        # 链接 DSH 自带的 @deepseek-ai/schemastery（仅本地 link 安装需要）
 cd test
-npm install --no-audit --no-fund --registry https://registry.npmmirror.com --cache .\.npm-cache react@18.3.1 react-dom@18.3.1 jsdom@24
-npm test
+npm install --no-audit --no-fund --registry https://registry.npmjs.org
+npm test                         # 依次跑 test-toolkit.js 与 test-full.js
+```
+
+Windows 上照 [PUBLISH.md](./PUBLISH.md) 第 1 节的 PowerShell 命令装测试依赖即可。
+
+改 `client.js`（客户端）后，rc.5 的 `client-hmr` 每 0.5 秒轮询一次 bundle，已打开的页面会自动热替换，刷新页面也能拿到新版本；页面没反应时再重启 DSH。改 `index.js`（宿主半边的 `Config`）、`cordis.patch.yml` 或 `package.json` 后，重启 DSH（或在插件页把该插件关再开）再验证。`hmr.root` 只覆盖宿主侧源码模块，不负责客户端 bundle。
+
+发布（macOS）用 `scripts/publish.sh`，参数与 `scripts/publish.ps1` 对齐：
+
+```bash
+scripts/publish.sh --dry-run
+scripts/publish.sh
 ```

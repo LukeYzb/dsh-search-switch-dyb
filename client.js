@@ -1,7 +1,7 @@
 /**
  * dsh-conversation-toolkit-dyb — 一个插件，四个可单独开关的对话界面修正。
  *
- * 1. 搜索当前会话：会话头部放大镜 / Ctrl+F，左上角落出搜索面板（可拖高度）。
+ * 1. 搜索当前会话：会话头部放大镜 / Ctrl+F（macOS ⌘F），左上角落出搜索面板（可拖高度）。
  * 2. 模糊匹配：搜索面板与 @ 会话候选共用；搜索里字与字之间最多隔 5 个字符。
  * 3. 拖动调整输入框高度：输入框上沿把手，80–500px，双击复位。
  * 4. 确认按钮靠左：审批 / 提问 / 计划确认卡片的操作按钮从右下角挪到左下角。
@@ -21,6 +21,10 @@ window.__ModuleLoader__.load({
 		const h = React.createElement;
 
 		const NS = "conversation-toolkit";
+		/** 快捷键提示按平台显示：macOS 用 ⌘F，其余用 Ctrl+F。 */
+		const IS_MAC =
+			typeof navigator !== "undefined" &&
+			/Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent || "");
 		/** Host loader entry id (see cordis.patch.yml) — also the host settings namespace. */
 		const ENTRY_ID = "conversation-toolkit-dyb";
 		const SETTINGS_KEY = "dsh.conversation-toolkit:v1";
@@ -1270,7 +1274,7 @@ window.__ModuleLoader__.load({
 					{
 						type: "button",
 						className: "ctk-trigger",
-						title: label + " · Ctrl+F",
+						title: label + (IS_MAC ? " · ⌘F" : " · Ctrl+F"),
 						"aria-label": label,
 						"aria-haspopup": "dialog",
 						"aria-expanded": open,

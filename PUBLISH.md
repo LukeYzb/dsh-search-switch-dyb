@@ -2,6 +2,8 @@
 
 面向：把这个包发到 npm，并让 DSH 生态的目录站/索引能搜到。
 
+> 本手册默认 Windows / PowerShell。macOS 设备的接入、测试与发布等价命令见 [NEW-DEVICE.md](./NEW-DEVICE.md)，脚本用 `scripts/publish.sh`。
+
 我一共核查了四件事（2026-11-20 本机）：
 
 | 项 | 结果 |
@@ -13,7 +15,7 @@
 
 ## 0. 代码仓库（已完成）
 
-仓库已建好并推送过：`git@codehub.devcloud.cn-north-4.huaweicloud.com:b4473ce753cd4612a33af528532fd6c3/dsh-conversation-toolkit-dyb.git`（华为 CodeHub，默认分支 `main`，日常开发用 `snbc_win`）。`package.json` 的 `homepage` / `repository` / `bugs` 已指向它，`LICENSE` 署名是 `yuzhibin`。
+仓库已建好并推送过：`git@codehub.devcloud.cn-north-4.huaweicloud.com:b4473ce753cd4612a33af528532fd6c3/dsh-conversation-toolkit-dyb.git`（华为 CodeHub，默认分支 `main`，Windows 日常开发用 `snbc_win`，macOS 用 `mac`）。`package.json` 的 `homepage` / `repository` / `bugs` 已指向它，`LICENSE` 署名是 `yuzhibin`。
 
 之后改动照常走：
 
@@ -32,15 +34,29 @@ cd plugins\dsh-conversation-toolkit-dyb
 npm pack --dry-run
 ```
 
+macOS / Linux：
+
+```bash
+cd ~/Desktop/dsh-plugins/dsh-conversation-toolkit-dyb
+npm pack --dry-run
+```
+
 预期：`index.js`、`client.js`、`cordis.patch.yml`、`icon.svg`、`locale/zh.json`、`locale/en.json`、`README.md`、`LICENSE`、`package.json` 共 9 个文件，二十来 KB，没有 `node_modules`、没有 `.devtest`。
 
-> 依赖说明：宿主半边 `index.js` 用 `@deepseek-ai/schemastery` 声明四个开关的 `Config` schema，已写进 `dependencies`。本地是 `link:` 安装，pnpm 不会给它装依赖，所以开发时用插件目录里的 `node_modules/@deepseek-ai/schemastery` 目录联接指向 DSH 自带的那份；`npm pack` 会忽略 `node_modules`，发布后由 npm 正常安装。
+> 依赖说明：宿主半边 `index.js` 用 `@deepseek-ai/schemastery` 声明四个开关的 `Config` schema，已写进 `dependencies`。本地是 `link:` 安装，pnpm 不会给它装依赖，所以开发时用插件目录里的 `node_modules/@deepseek-ai/schemastery` 目录联接指向 DSH 自带的那份（macOS 上 `node scripts/dev-link.mjs` 自动完成）；`npm pack` 会忽略 `node_modules`，发布后由 npm 正常安装。
 
 再确认 DSH 侧能认这个包（干净 profile 装一次本地目录）：
 
 ```powershell
 dsh plugin --profile pubcheck add F:\AI-deepseek\插件开发 - 搜索和布局调整\plugins\dsh-conversation-toolkit-dyb --registry https://registry.npmjs.org
 dsh --profile pubcheck --dump-config | Select-String conversation-toolkit
+```
+
+macOS / Linux：
+
+```bash
+dsh plugin --profile pubcheck add "$PWD" --registry https://registry.npmjs.org
+dsh --profile pubcheck --dump-config | grep conversation-toolkit
 ```
 
 看到 `conversation-toolkit` 这一行就说明 bundle patch、entry id、模块路径都能被宿主组合出来。
@@ -59,6 +75,13 @@ npm publish --registry https://registry.npmjs.org
 powershell -ExecutionPolicy Bypass -File plugins\dsh-conversation-toolkit-dyb\scripts\publish.ps1
 ```
 
+macOS / Linux：
+
+```bash
+scripts/publish.sh --dry-run
+scripts/publish.sh
+```
+
 注意事项：
 
 - 本机 `.npmrc` 指向内网死源，**不传 `--registry` 会打到 `maven.xtjc.net` 然后超时**；
@@ -74,6 +97,8 @@ powershell -ExecutionPolicy Bypass -File plugins\dsh-conversation-toolkit-dyb\sc
 git remote add github https://github.com/<OWNER>/dsh-conversation-toolkit-dyb.git
 git push github main
 ```
+
+macOS 设备要镜像本分支时再执行 `git push github mac`；`main` 仍用上面的命令。
 
 然后给 GitHub 仓库加 topic：**`dsh-plugin`**（生态雷达靠它扫）。
 
@@ -95,14 +120,16 @@ DSH 没有官方商店，「发现」有两条路：
 dsh plugin --profile web add dsh-conversation-toolkit-dyb --registry https://registry.npmjs.org
 ```
 
+macOS / Linux 同一条命令（shell 里直接跑即可）。
+
 装完刷新页面：会话头部出现放大镜、设置 → 通用多一行「dsh-conversation-toolkit-dyb」四个开关。
 
 回滚：插件页把 bundle 取消勾选即可；彻底删掉用 `dsh plugin --profile web remove dsh-conversation-toolkit-dyb`。
 
 ## 6. 版本与兼容
 
-- 现在是 `0.1.0`。加功能 → `0.2.0`；只修 bug → `0.1.1`。
-- `engines.dsh` 写的是 `>=0.2.2-rc.1 <0.3.0`：DSH 0.3 会有破坏性变更，到时候先在本机对着 0.3 跑一遍 `.devtest/test-toolkit.js` 和真机，再放宽/收紧这个范围。
+- 现在是 `0.1.1`（`mac` 分支）。`main` / `snbc_win` 是 `0.1.0`；`0.1.1` 是 macOS 适配（`⌘F` 提示、`scripts/dev-link.mjs`、`scripts/publish.sh`、设备文档），四个功能本身不变。加功能 → `0.2.0`；只修 bug → 补丁号。
+- `engines.dsh` 写的是 `>=0.2.2-rc.1 <0.3.0`：DSH 0.3 会有破坏性变更，到时候先在本机对着 0.3 跑一遍 `test/test-toolkit.js`、`test/test-full.js` 和真机，再放宽/收紧这个范围。
 - 依赖的三个宿主侧东西都是「稳定面」：`data-*` 属性、CSS 变量、三个 slot（`conversation.session.header.utilities` / `conversation.input.overlay` / `settings.general.item`）。宿主改 slot 名会直接让功能消失，但不会崩，属于可预期降级。
 
 ## 7. 为什么不发另外三个包
