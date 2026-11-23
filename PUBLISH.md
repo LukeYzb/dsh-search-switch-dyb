@@ -25,7 +25,7 @@ git commit -m "…"
 git push
 ```
 
-> 本机推送注意：Git 自带的 `sh/ssh` 在 DSH 沙箱里会因命名管道被拦而失败；在你自己终端里直接 `git push` 没这个问题。若在沙箱化的会话里推，把输出重定向到文件（`git push *> push.log`）可以避开管道卡住。
+> Windows 本机推送注意：Git 自带的 `sh/ssh` 在 DSH 沙箱里会因命名管道被拦而失败；在你自己终端里直接 `git push` 没这个问题。若在沙箱化的会话里推，把输出重定向到文件（`git push *> push.log`）可以避开管道卡住。macOS 本机在 DSH 会话里 `git push` 正常，已实测。
 
 ## 1. 发布前自检（不用登录，随时可跑）
 
@@ -84,7 +84,7 @@ scripts/publish.sh
 
 注意事项：
 
-- 本机 `.npmrc` 指向内网死源，**不传 `--registry` 会打到 `maven.xtjc.net` 然后超时**；
+- Windows 本机 `.npmrc` 指向内网死源，**不传 `--registry` 会打到 `maven.xtjc.net` 然后超时**；macOS 本机默认已是 `https://registry.npmjs.org/`，见 [NEW-DEVICE.md](./NEW-DEVICE.md)；
 - 账号开了 2FA 会要一次一次性密码；CI 里发要 `--otp=`;
 - 非 scoped 包默认就是 public，`--access public` 可以不加；
 - 发布不可撤销（24 小时内可 `npm unpublish` 一次，之后只能发新版本）。
