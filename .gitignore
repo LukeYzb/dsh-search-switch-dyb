@@ -1,5 +1,6 @@
-﻿node_modules/
+node_modules/
 *.tgz
 .npm-cache*/
 .DS_Store
 Thumbs.db
+push.log

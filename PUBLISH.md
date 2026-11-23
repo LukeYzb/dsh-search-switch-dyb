@@ -11,14 +11,19 @@
 | 本机 npm 登录态 | **未登录**（`npm whoami` → ENEEDAUTH） |
 | 本机默认 registry | `http://maven.xtjc.net/repository/npm-all/`（内网，连不上）→ **每条命令都要显式 `--registry`** |
 
-## 0. 先换掉两个占位符
+## 0. 代码仓库（已完成）
 
-| 位置 | 现在 | 改成 |
-|---|---|---|
-| `package.json` 的 `homepage` / `repository` / `bugs` | `https://github.com/<OWNER>/dsh-conversation-toolkit-dyb…` | 你的 GitHub 账号 |
-| `LICENSE` | `Copyright (c) 2026 yuzhibin` | 你的署名 |
+仓库已建好并推送过：`git@codehub.devcloud.cn-north-4.huaweicloud.com:b4473ce753cd4612a33af528532fd6c3/dsh-conversation-toolkit-dyb.git`（华为 CodeHub，`main` 分支）。`package.json` 的 `homepage` / `repository` / `bugs` 已指向它，`LICENSE` 署名是 `yuzhibin`。
 
-`scripts/publish.ps1` 会检查 `<OWNER>` 还在就直接中止。
+之后改动照常走：
+
+```powershell
+git add -A
+git commit -m "…"
+git push
+```
+
+> 本机推送注意：Git 自带的 `sh/ssh` 在 DSH 沙箱里会因命名管道被拦而失败；在你自己终端里直接 `git push` 没这个问题。若在沙箱化的会话里推，把输出重定向到文件（`git push *> push.log`）可以避开管道卡住。
 
 ## 1. 发布前自检（不用登录，随时可跑）
 
@@ -61,21 +66,18 @@ powershell -ExecutionPolicy Bypass -File plugins\dsh-conversation-toolkit-dyb\sc
 - 非 scoped 包默认就是 public，`--access public` 可以不加；
 - 发布不可撤销（24 小时内可 `npm unpublish` 一次，之后只能发新版本）。
 
-## 3. GitHub 仓库（收录的前提）
+## 3. 代码仓库（已完成，CodeHub）
+
+`main` 已在 CodeHub 上，见第 0 节。剩下要做的是**收录前提**：华为 CodeHub 仓库没有 GitHub topic，生态目录站（`awesome-dsh-plugin` 的 `dsh-plugin` topic 扫描、dshfind/dshbase 等）目前只认 GitHub。所以要在生态里被发现，还是需要一份 GitHub 镜像仓库：
 
 ```powershell
-cd plugins\dsh-conversation-toolkit-dyb
-git init
-git add .
-git commit -m "dsh-conversation-toolkit-dyb 0.1.0"
-git branch -M main
-git remote add origin https://github.com/<OWNER>/dsh-conversation-toolkit-dyb.git
-git push -u origin main
+git remote add github https://github.com/<OWNER>/dsh-conversation-toolkit-dyb.git
+git push github main
 ```
 
-然后在仓库设置里加 topic：**`dsh-plugin`**（生态雷达靠它扫）。
+然后给 GitHub 仓库加 topic：**`dsh-plugin`**（生态雷达靠它扫）。
 
-再把第 0 步的 `repository` / `homepage` / `bugs` 填成真实地址，补一次提交、发 0.1.1（或先在本地改好再发 0.1.0）。
+不用镜像、只自己用 / 内部分发的话，CodeHub 这份就够了（`dsh plugin add git+ssh://…` 也能装）。
 
 ## 4. 怎么被搜到
 
