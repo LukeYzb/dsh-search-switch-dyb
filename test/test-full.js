@@ -1,0 +1,701 @@
+/**
+ * 全面测试：dsh-conversation-toolkit-dyb
+ *
+ * 覆盖：包元数据 / 模块注册 / 三个槽位 / 四个开关与恢复默认 / 宿主配置读写与旧键迁移 /
+ * 搜索（精确、多词、5 字间隔边界、节点级结果、噪声过滤、高亮数量）/ 历史翻页 /
+ * 面板拖拽与键盘 / @ 模糊（子序列、多词、排序、去重、近似标记、文件行保留、开关）/
+ * 规模与耗时粗测。
+ *
+ * 运行（jsdom）：
+ *   cd .devtest && npm install ... && node test-full.js
+ */
+const fs = require("node:fs");
+const path = require("node:path");
+const { pathToFileURL } = require("node:url");
+const { JSDOM } = require("jsdom");
+
+const pluginDir = path.resolve(__dirname, "..");
+const failures = [];
+let checks = 0;
+function check(label, condition, detail) {
+	checks += 1;
+	if (condition) console.log("  ok   " + label);
+	else {
+		failures.push(label + (detail === undefined ? "" : " :: " + detail));
+		console.log("  FAIL " + label + (detail === undefined ? "" : " :: " + detail));
+	}
+}
+const tick = (ms = 40) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// ---------------------------------------------------------------- A. 静态
+console.log("# A. 包元数据与文件");
+
+const pkg = JSON.parse(fs.readFileSync(path.join(pluginDir, "package.json"), "utf8"));
+check("name ends with -dyb", pkg.name.endsWith("-dyb"), pkg.name);
+check("name matches dir", pkg.name === path.basename(pluginDir), pkg.name);
+check("version is semver", /^\d+\.\d+\.\d+/.test(pkg.version), pkg.version);
+check("license declared", pkg.license === "MIT", pkg.license);
+check("not private", pkg.private !== true);
+check("type module", pkg.type === "module");
+check("dsh.bundle.patch declared", typeof pkg.dsh?.bundle?.patch === "string");
+check("patch file exists", fs.existsSync(path.join(pluginDir, pkg.dsh.bundle.patch)));
+check("client platform web", pkg.dsh?.client?.platform === "web");
+check("client export exists", pkg.exports?.["./client"] === "./client.js");
+check("client file exists", fs.existsSync(path.join(pluginDir, "client.js")));
+check("index file exists", fs.existsSync(path.join(pluginDir, pkg.exports["."])));
+check("license file exists", fs.existsSync(path.join(pluginDir, "LICENSE")));
+check("readme exists", fs.existsSync(path.join(pluginDir, "README.md")));
+check("schemastery dependency declared", Boolean(pkg.dependencies?.["@deepseek-ai/schemastery"]));
+check("engines.dsh declared", typeof pkg.engines?.dsh === "string", pkg.engines?.dsh);
+check("files whitelist excludes docs", !pkg.files.includes("PUBLISH.md") && !pkg.files.includes("scripts"));
+
+const patchText = fs.readFileSync(path.join(pluginDir, "cordis.patch.yml"), "utf8");
+check("patch inserts entry", /-\s*insert:/.test(patchText));
+check("patch entry id", patchText.includes("id: conversation-toolkit-dyb"));
+check("patch entry module", patchText.includes("name: dsh-conversation-toolkit-dyb"));
+
+for (const locale of ["zh", "en"]) {
+	const dict = JSON.parse(fs.readFileSync(path.join(pluginDir, "locale", `${locale}.json`), "utf8"));
+	check(`locale ${locale} parses`, Boolean(dict.meta?.title && dict.meta?.description));
+}
+
+// 宿主半边：Config schema 可加载，四个字段都是 volatile
+(async () => {
+	const hostModule = await import(pathToFileURL(path.join(pluginDir, "index.js")).href);
+	check("host exports apply", typeof hostModule.apply === "function");
+	check("host exports Config", Boolean(hostModule.Config));
+	const fields = Object.keys(hostModule.Config.dict);
+	check(
+		"config has four fields",
+		fields.length === 4 &&
+			["search", "fuzzy", "composerHeight", "actionsLeft"].every((key) => fields.includes(key)),
+		fields.join(","),
+	);
+	check(
+		"config fields are volatile",
+		Object.values(hostModule.Config.dict).every((node) => node.meta?.volatile === true),
+	);
+
+	await runDomSuite();
+})();
+
+// ---------------------------------------------------------------- B..H. DOM 套件
+async function runDomSuite() {
+	const fixture = `<!doctype html><html><head></head><body>
+		<div id="root">
+			<div data-conversation-scroll>
+				<div data-chat-flow>
+					<div data-chat-flow-key="k1" data-chat-flow-kind="message" data-chat-turn="0">
+						<div data-message-bubble><p>帮我把输入框高度调整一下</p></div>
+					</div>
+					<div data-chat-flow-key="k2" data-chat-flow-kind="tool" data-chat-turn="0">
+						<div data-tool="Pwsh"><pre>输入框高度上限是 336px</pre></div>
+					</div>
+					<div data-chat-flow-key="k3" data-chat-flow-kind="message" data-chat-turn="1">
+						<div hidden="until-found"><span>折叠里的输入框高度说明</span></div>
+					</div>
+					<div data-chat-flow-key="k4" data-chat-flow-kind="message" data-chat-turn="2">
+						<div>输入框的当前高度已经够用</div>
+					</div>
+					<div data-chat-flow-key="k5" data-chat-flow-kind="message" data-chat-turn="3">
+						<div>输入框里写了很多东西但后面只有高这一个字</div>
+					</div>
+					<div data-chat-flow-key="k6" data-chat-flow-kind="message" data-chat-turn="4">
+						<div>输12345高</div>
+					</div>
+					<div data-chat-flow-key="k7" data-chat-flow-kind="message" data-chat-turn="5">
+						<div>输123456高</div>
+					</div>
+					<div data-chat-flow-key="k8" data-chat-flow-kind="message" data-chat-turn="6">
+						<div>输入框高度输入框高度</div>
+					</div>
+					<div data-chat-flow-key="k9" data-chat-flow-kind="message" data-chat-turn="7">
+						<div><button type="button">输入框高度按钮噪声</button><span aria-hidden="true">输入框高度 aria 噪声</span></div>
+					</div>
+				</div>
+				<div data-composer-seat><div data-input-scroll>输入框高度 输入区噪声</div></div>
+			</div>
+			<div data-approval-key="approval:1">
+				<div><div class="mna1RW_actionRow"><button>拒绝</button></div></div>
+			</div>
+			<div id="header-host"></div>
+			<div id="grip-host"></div>
+			<div id="settings-host"></div>
+		</div>
+	</body></html>`;
+
+	const dom = new JSDOM(fixture, { url: "http://localhost/", pretendToBeVisual: true });
+	const { window } = dom;
+	global.window = window;
+	global.document = window.document;
+	global.navigator = window.navigator;
+	global.NodeFilter = window.NodeFilter;
+	global.Node = window.Node;
+	global.MutationObserver = window.MutationObserver;
+	global.Event = window.Event;
+	global.CustomEvent = window.CustomEvent;
+	global.MouseEvent = window.MouseEvent;
+	global.HTMLElement = window.HTMLElement;
+	global.requestAnimationFrame = (callback) => window.setTimeout(callback, 0);
+	global.localStorage = window.localStorage;
+
+	class FakeHighlight {
+		constructor(...ranges) {
+			this.ranges = [...ranges];
+		}
+		add(range) {
+			this.ranges.push(range);
+		}
+	}
+	const highlights = new Map();
+	const cssShim = {
+		highlights: {
+			set(key, value) {
+				highlights.set(key, value);
+			},
+			delete(key) {
+				return highlights.delete(key);
+			},
+			get(key) {
+				return highlights.get(key);
+			},
+		},
+	};
+	Object.defineProperty(window, "CSS", { value: cssShim, configurable: true, writable: true });
+	Object.defineProperty(window, "Highlight", { value: FakeHighlight, configurable: true, writable: true });
+	global.CSS = cssShim;
+	global.Highlight = FakeHighlight;
+	window.Range.prototype.getBoundingClientRect = () => ({
+		x: 0,
+		y: 0,
+		top: 0,
+		left: 0,
+		right: 0,
+		bottom: 0,
+		width: 0,
+		height: 0,
+	});
+
+	const React = require("react");
+	const ReactDOMClient = require("react-dom/client");
+	const ReactDOM = require("react-dom");
+
+	function Icon(props) {
+		return React.createElement("svg", { width: props.size || 16, height: props.size || 16 });
+	}
+	function Switch(props) {
+		return React.createElement(
+			"button",
+			{
+				type: "button",
+				role: "switch",
+				"aria-checked": props.checked === true,
+				"aria-label": props.label,
+				onClick: () => props.onChange(!props.checked),
+			},
+			props.checked ? "on" : "off",
+		);
+	}
+	const primitives = {
+		IconSearchOutlineRegular: Icon,
+		IconChevronUpOutlineRegular: Icon,
+		IconChevronDownOutlineRegular: Icon,
+		IconCloseOutlineRegular: Icon,
+		Switch,
+	};
+
+	// 宿主配置假实现
+	const hostWrites = [];
+	const hostValue = { search: false, fuzzy: true, composerHeight: true, actionsLeft: true };
+	const configForm = {
+		getSnapshot: () => ({ status: "ready", value: { ...hostValue }, writable: true, revision: 1 }),
+		subscribe: () => () => {},
+		set(key, value) {
+			// 宿主写入是异步的：这里只记录，不改快照，才能验证「以宿主快照为准」
+			hostWrites.push([key, value]);
+			return Promise.resolve(true);
+		},
+	};
+	const configForms = {
+		get(entryId) {
+			check("configForms asked for entry id", entryId === "conversation-toolkit-dyb", entryId);
+			return configForm;
+		},
+	};
+
+	// 假 @ 源
+	const hostSessions = [
+		{ name: "dsh-conversation-toolkit-dyb 发布讨论", section: "会话", icon: "session", value: "s1", description: "3 天前" },
+		{ name: "会话内查找插件", section: "会话", icon: "session", value: "s2", description: "1 小时前" },
+		{ name: "输入框高度调整", section: "会话", icon: "session", value: "s3", description: "昨天" },
+	];
+	const hostFiles = [{ name: "src/", section: "文件", icon: "folder", value: "f1" }];
+	const referenceSource = {
+		trigger: "@",
+		name: "reference",
+		async candidates(_session, request) {
+			const query = String(request.query ?? "").toLowerCase();
+			const hits = hostSessions.filter((row) => query === "" || row.name.toLowerCase().includes(query));
+			return [...hostFiles, ...hits];
+		},
+	};
+	const inputTriggers = {
+		live: { sources: [referenceSource], controllers: { values: new Map() } },
+		registerSource() {
+			return () => {};
+		},
+	};
+
+	console.log("# B. 模块与槽位");
+	let captured = null;
+	window.__ModuleLoader__ = { load: (registration) => (captured = registration) };
+	delete require.cache[path.join(pluginDir, "client.js")];
+	require(path.join(pluginDir, "client.js"));
+	check("loader.load called", captured !== null);
+	check("registration id equals package name", captured.id === pkg.name, captured.id);
+
+	const plugin = captured.factory((specifier) => {
+		if (specifier === "react") return React;
+		if (specifier === "react-dom") return ReactDOM;
+		if (specifier === "@deepseek-ai/dsh-client-ui-primitives") return primitives;
+		throw new Error("unexpected require: " + specifier);
+	});
+	check("factory returns apply", typeof plugin.apply === "function");
+	check("inject declares slots+locale", plugin.inject.includes("slots") && plugin.inject.includes("locale"));
+
+	const dictionaries = {};
+	const slots = {};
+	const ctx = {
+		inject(deps, callback) {
+			return callback({
+				inputTriggers,
+				configForms,
+				effect(fn) {
+					const disposer = fn();
+					return typeof disposer === "function" ? disposer : () => {};
+				},
+			});
+		},
+		effect(fn) {
+			const disposer = fn();
+			return typeof disposer === "function" ? disposer : () => {};
+		},
+		locale: {
+			register(ns, locale, dict) {
+				dictionaries[locale] = dict;
+				return () => {};
+			},
+			bind() {
+				return (key) => {
+					const dict = dictionaries.zh ?? {};
+					return dict[key] === undefined ? key : dict[key];
+				};
+			},
+		},
+		slots: {
+			inject(name, factory) {
+				factory();
+				return () => {};
+			},
+			register(config, component) {
+				slots[config.name] = { config, component };
+				return () => {};
+			},
+		},
+	};
+
+	// 先让宿主配置里 search 关掉，验证「以宿主为准」
+	plugin.apply(ctx);
+
+	check("zh dictionary registered", Boolean(dictionaries.zh?.["settings.title"]));
+	check("en dictionary registered", Boolean(dictionaries.en?.["settings.title"]));
+	check("header slot", Boolean(slots["conversation.session.header.utilities"]));
+	check("composer overlay slot", Boolean(slots["conversation.input.overlay"]));
+	check("settings slot", Boolean(slots["settings.general.item"]));
+	check(
+		"header entry id namespaced",
+		slots["conversation.session.header.utilities"].config.id === "conversation-toolkit-dyb.find",
+		slots["conversation.session.header.utilities"].config.id,
+	);
+	const parts = () =>
+		Array.from(document.querySelectorAll('style[data-plugin="dsh-conversation-toolkit-dyb"]')).map(
+			(tag) => tag.dataset.part,
+		);
+	check("four style parts", parts().length === 4, parts().join(","));
+	check("host config was written once (migration)", hostWrites.length >= 1, JSON.stringify(hostWrites));
+
+	const t = (key) => (dictionaries.zh[key] === undefined ? key : dictionaries.zh[key]);
+
+	console.log("# C. 设置行");
+	const settingsHost = document.getElementById("settings-host");
+	const settingsRoot = ReactDOMClient.createRoot(settingsHost);
+	settingsRoot.render(React.createElement(slots["settings.general.item"].component, { t }));
+	await tick(120);
+	const row = settingsHost.querySelector(".ctk-settings");
+	check("row rendered", row !== null);
+	check("row title", row.querySelector(".ctk-title").textContent === "dsh-conversation-toolkit-dyb");
+	const switches = () => Array.from(settingsHost.querySelectorAll('[role="switch"]'));
+	check("four switches", switches().length === 4, "count=" + switches().length);
+	check(
+		"labels and order",
+		Array.from(row.querySelectorAll(".ctk-itemLabel"))
+			.map((node) => node.textContent)
+			.join("|") === "搜索当前会话|模糊匹配|拖动调整输入框高度|确认按钮靠左",
+	);
+	check("host config wins: search off", switches()[0].getAttribute("aria-checked") === "false");
+	check("reset button present", settingsHost.querySelector(".ctk-reset") !== null);
+
+	console.log("# D. 开关矩阵");
+	const headerHost = document.getElementById("header-host");
+	const headerRoot = ReactDOMClient.createRoot(headerHost);
+	const headerInject = slots["conversation.session.header.utilities"].config.inject();
+	let presence = 0;
+	let historyLoaded = 0;
+	const inputActions = {
+		async loadOlder() {
+			historyLoaded += 1;
+			if (historyLoaded > 1) return;
+			const flow = document.querySelector("[data-chat-flow]");
+			const added = document.createElement("div");
+			added.setAttribute("data-chat-flow-key", "k-history");
+			added.setAttribute("data-chat-flow-kind", "message");
+			added.setAttribute("data-chat-turn", "0");
+			added.textContent = "很久以前的历史专用词记录";
+			flow.prepend(added);
+		},
+	};
+	headerRoot.render(
+		React.createElement(slots["conversation.session.header.utilities"].component, {
+			t,
+			...headerInject,
+			inputActions,
+			trackPresence: (on) => {
+				presence += on ? 1 : -1;
+				headerInject.trackPresence(on);
+			},
+		}),
+	);
+	const gripHost = document.getElementById("grip-host");
+	const gripRoot = ReactDOMClient.createRoot(gripHost);
+	gripRoot.render(
+		React.createElement(slots["conversation.input.overlay"].component, {
+			t,
+			...slots["conversation.input.overlay"].config.inject(),
+		}),
+	);
+	await tick(100);
+	check("search off hides trigger", headerHost.querySelector(".ctk-trigger") === null);
+	check("search off releases presence", presence === 0, "presence=" + presence);
+	check("composer grip rendered", gripHost.querySelector(".ctk-grip") !== null);
+
+	// 打开搜索（第一个开关），其余保持默认
+	switches()[0].dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+	await tick(120);
+	check("trigger back after enabling search", headerHost.querySelector(".ctk-trigger") !== null);
+	check("presence tracked", presence === 1, "presence=" + presence);
+
+	console.log("# E. 搜索：精确 / 多词 / 节点级");
+	headerHost.querySelector(".ctk-trigger").dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+	await tick(80);
+	const panel = document.querySelector("body > .ctk-panel");
+	check("panel portaled", panel !== null);
+	const input = panel.querySelector(".ctk-input");
+	check("input focused", document.activeElement === input);
+	const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
+	const type = (value) => {
+		setter.call(input, value);
+		input.dispatchEvent(new window.Event("input", { bubbles: true }));
+	};
+	const rows = () => panel.querySelectorAll(".ctk-row");
+
+	type("输入框高度");
+	await tick(320);
+	check("exact rows (k1,k2,k3,k8 + near k4)", rows().length === 5, "rows=" + rows().length);
+	check("count label", panel.querySelector(".ctk-count").textContent === "1/5", panel.querySelector(".ctk-count").textContent);
+	check(
+		"noise excluded (composer/button/aria)",
+		Array.from(rows()).every(
+			(row) =>
+				!row.textContent.includes("输入区噪声") &&
+				!row.textContent.includes("按钮噪声") &&
+				!row.textContent.includes("aria 噪声"),
+		),
+	);
+	check(
+		"node-level result for k8",
+		Array.from(rows()).filter((row) => row.textContent.includes("输入框高度输入框高度")).length === 1,
+	);
+	check("near row tagged", Array.from(rows()).some((row) => row.textContent.includes("近似")));
+	check("far-gap node (k5) excluded", !Array.from(rows()).some((row) => row.textContent.includes("这一个字")));
+	check("gap=6 node (k7) excluded", !Array.from(rows()).some((row) => row.textContent.includes("123456")));
+	const allHighlight = highlights.get("dsh-conversation-toolkit-dyb");
+	check(
+		// k8 的两次出现首尾相接，会被并成一段，所以是 3 + 1 + 1 = 5
+		"highlight ranges cover every occurrence",
+		allHighlight !== undefined && allHighlight.ranges.length === 5,
+		allHighlight && allHighlight.ranges.length,
+	);
+	check("current highlight set", highlights.get("dsh-conversation-toolkit-dyb-current") !== undefined);
+
+	console.log("# F. 搜索：5 字间隔边界与多词");
+	type("输高");
+	await tick(320);
+	const gapRows = rows();
+	check("boundary rows (k1,k2,k3,k4,k6,k8)", gapRows.length === 6, "rows=" + gapRows.length);
+	check("gap=5 included", Array.from(gapRows).some((row) => row.textContent.includes("12345")));
+	type("输入框 高度");
+	await tick(320);
+	check("multi-word rows", rows().length === 5, "rows=" + rows().length);
+
+	console.log("# G. 搜索：导航 / 折叠展开 / 关闭");
+	type("输入框高度");
+	await tick(320);
+	input.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+	await tick(60);
+	check("enter advances", panel.querySelector(".ctk-count").textContent === "2/5");
+	input.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", shiftKey: true, bubbles: true, cancelable: true }));
+	await tick(60);
+	check("shift+enter goes back", panel.querySelector(".ctk-count").textContent === "1/5");
+	let revealed = 0;
+	const folded = document.querySelector('[hidden="until-found"]');
+	folded.addEventListener("beforematch", () => {
+		revealed += 1;
+	});
+	rows()[2].dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+	await tick(120);
+	check("folded match reveals container", revealed === 1, "revealed=" + revealed);
+
+	console.log("# H. 历史翻页");
+	type("历史专用词");
+	await tick(1600);
+	check("auto paging called loadOlder", historyLoaded >= 1, "calls=" + historyLoaded);
+	check("paging found the older message", rows().length === 1, "rows=" + rows().length);
+	check("paging footer hidden once results exist", panel.querySelector(".ctk-more") === null);
+
+	input.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+	await tick(80);
+	check("escape closes panel", document.querySelector(".ctk-panel") === null);
+	check("highlights cleared on close", highlights.size === 0, "size=" + highlights.size);
+
+	console.log("# I. 面板拖拽与键盘");
+	headerHost.querySelector(".ctk-trigger").dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+	await tick(80);
+	const panel2 = document.querySelector("body > .ctk-panel");
+	const grip = panel2.querySelector(".ctk-sizegrip");
+	const startHeight = parseInt(panel2.style.height, 10);
+	check("panel height within bounds", startHeight >= 140 && startHeight <= 720, String(startHeight));
+	grip.dispatchEvent(
+		new window.MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, clientY: 300 }),
+	);
+	grip.dispatchEvent(new window.MouseEvent("pointermove", { bubbles: true, clientY: 340 }));
+	await tick(40);
+	check("drag down grows panel", parseInt(panel2.style.height, 10) === startHeight + 40, panel2.style.height);
+	grip.dispatchEvent(new window.MouseEvent("pointermove", { bubbles: true, clientY: 100 }));
+	await tick(40);
+	check("drag clamps at minimum", parseInt(panel2.style.height, 10) === 140, panel2.style.height);
+	grip.dispatchEvent(new window.MouseEvent("pointerup", { bubbles: true, clientY: 100 }));
+	await tick(40);
+	check(
+		"drag persists clamped height",
+		window.localStorage.getItem("dsh.conversation-toolkit:find-height") === "140",
+		window.localStorage.getItem("dsh.conversation-toolkit:find-height"),
+	);
+	grip.dispatchEvent(new window.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
+	await tick(40);
+	check("arrow down grows", parseInt(panel2.style.height, 10) === 164, panel2.style.height);
+	grip.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+	await tick(40);
+	check("escape on grip resets height", parseInt(panel2.style.height, 10) === 320, panel2.style.height);
+	check(
+		"reset height persisted",
+		window.localStorage.getItem("dsh.conversation-toolkit:find-height") === "320",
+		window.localStorage.getItem("dsh.conversation-toolkit:find-height"),
+	);
+
+	console.log("# J. 输入框高度功能");
+	const composerGrip = gripHost.querySelector(".ctk-grip");
+	check("composer grip is a separator", composerGrip.getAttribute("role") === "separator");
+	composerGrip.dispatchEvent(
+		new window.MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, clientY: 300 }),
+	);
+	composerGrip.dispatchEvent(new window.MouseEvent("pointermove", { bubbles: true, clientY: 200 }));
+	await tick(40);
+	const pinned = document.documentElement.style.getPropertyValue("--dsh-composer-pin-h");
+	check("drag up pins composer height", /^\d+px$/.test(pinned), pinned);
+	composerGrip.dispatchEvent(new window.MouseEvent("pointerup", { bubbles: true, clientY: 200 }));
+	await tick(40);
+	check(
+		"composer height persisted",
+		window.localStorage.getItem("dsh.composer-resize:height") === pinned.replace("px", ""),
+		window.localStorage.getItem("dsh.composer-resize:height"),
+	);
+	composerGrip.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+	await tick(40);
+	check("composer pin cleared", document.documentElement.style.getPropertyValue("--dsh-composer-pin-h") === "");
+	switches()[2].dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+	await tick(80);
+	check("composer switch off unmounts grip", gripHost.querySelector(".ctk-grip") === null);
+	check("composer switch off removes styles", !parts().includes("height"), parts().join(","));
+	switches()[2].dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+	await tick(80);
+	check("composer switch on restores grip", gripHost.querySelector(".ctk-grip") !== null);
+
+	console.log("# K. 确认按钮靠左");
+	const actionsCss = document.querySelector('style[data-part="actions"]')?.textContent ?? "";
+	check("approval anchor", actionsCss.includes("[data-approval-key]"));
+	check("question anchor", actionsCss.includes("[data-question-key] footer:has("));
+	check("plan review anchor", actionsCss.includes("[data-plan-review-key]"));
+	switches()[3].dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+	await tick(80);
+	check("actions off removes styles", !parts().includes("actions"), parts().join(","));
+	switches()[3].dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+	await tick(80);
+	check("actions on restores styles", parts().includes("actions"), parts().join(","));
+
+	console.log("# L. @ 模糊");
+	const ask = async (query) => {
+		const list = await referenceSource.candidates(
+			{ sessionId: "s" },
+			{ query, quoted: false, drilled: false, position: "inline", signal: new AbortController().signal },
+		);
+		return list;
+	};
+	check("reference source wrapped", referenceSource.candidates.__ctkFuzzy === true);
+	let caught = await ask("convtk");
+	check("subsequence hits session", caught.some((row) => row.value === "s1"), caught.map((row) => row.value).join(","));
+	check("file rows survive", caught.some((row) => row.value === "f1"));
+	check("unrelated session excluded", !caught.some((row) => row.value === "s2"));
+	const marked = caught.find((row) => row.value === "s1");
+	check(
+		"near row description marked",
+		typeof marked?.description === "string" && marked.description.startsWith("近似"),
+		marked?.description,
+	);
+	caught = await ask("查找 插件");
+	check("multi-word hits session", caught.some((row) => row.value === "s2"));
+	caught = await ask("高度");
+	check("substring hit ranks first among sessions", caught.filter((row) => row.icon === "session")[0]?.value === "s3", caught.map((row) => row.value).join(","));
+	const before = caught.length;
+	caught = await ask("高度");
+	check("dedupe across calls", caught.length === before);
+	switches()[1].dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+	await tick(80);
+	caught = await ask("convtk");
+	check("switch off returns host-only rows", !caught.some((row) => row.value === "s1"), caught.map((row) => row.value).join(","));
+	switches()[1].dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+	await tick(80);
+	caught = await ask("convtk");
+	check("switch on restores fuzzy", caught.some((row) => row.value === "s1"));
+
+	console.log("# M. 宿主配置写入");
+	check(
+		"toggles write to host config",
+		hostWrites.some(([key, value]) => key === "fuzzy" && value === false),
+		JSON.stringify(hostWrites.slice(-6)),
+	);
+
+	console.log("# N. 恢复默认");
+	switchToOff(0);
+	switchToOff(2);
+	await tick(80);
+	settingsHost.querySelector(".ctk-reset").dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+	await tick(120);
+	check("reset turns all on", switches().every((node) => node.getAttribute("aria-checked") === "true"));
+	const saved = JSON.parse(window.localStorage.getItem("dsh.conversation-toolkit:v1"));
+	check(
+		"reset persists defaults",
+		saved.search && saved.fuzzy && saved.composerHeight && saved.actionsLeft,
+		window.localStorage.getItem("dsh.conversation-toolkit:v1"),
+	);
+	check(
+		"reset writes host defaults",
+		["search", "fuzzy", "composerHeight", "actionsLeft"].every((key) =>
+			hostWrites.some(([written, value]) => written === key && value === true),
+		),
+		JSON.stringify(hostWrites.slice(-4)),
+	);
+	check("reset restores feature styles", parts().length === 4, parts().join(","));
+
+	function switchToOff(index) {
+		if (switches()[index].getAttribute("aria-checked") === "true") {
+			switches()[index].dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+		}
+	}
+
+	console.log("# O. 规模与耗时");
+	const flow = document.querySelector("[data-chat-flow]");
+	for (let index = 0; index < 300; index += 1) {
+		const node = document.createElement("div");
+		node.setAttribute("data-chat-flow-key", "bulk-" + index);
+		node.setAttribute("data-chat-flow-kind", "message");
+		node.textContent = `批量消息 ${index} 内容里包含关键词${index % 7 === 0 ? "批量关键词" : "普通文本"}`;
+		flow.appendChild(node);
+	}
+	const started = Date.now();
+	type("批量关键词");
+	await tick(400);
+	const elapsed = Date.now() - started;
+	check("bulk search returns rows", rows().length > 0, "rows=" + rows().length);
+	check("bulk search stays responsive", elapsed < 1500, elapsed + "ms");
+
+	console.log("# P. 旧键迁移");
+	// 用一个全新的模块实例（import 带查询串）读 localStorage，验证 fuzzyReference -> fuzzy；
+	// 这个实例不给 configForms，避免宿主快照覆盖迁移结果
+	window.localStorage.setItem(
+		"dsh.conversation-toolkit:v1",
+		JSON.stringify({ fuzzyReference: false, search: true, composerHeight: true, actionsLeft: true }),
+	);
+	const captured2 = { registration: null };
+	window.__ModuleLoader__ = { load: (registration) => (captured2.registration = registration) };
+	await import(pathToFileURL(path.join(pluginDir, "client.js")).href + "?migration=" + Date.now());
+	check("second module instance registered", captured2.registration !== null);
+	const plugin2 = captured2.registration.factory((specifier) => {
+		if (specifier === "react") return React;
+		if (specifier === "react-dom") return ReactDOM;
+		if (specifier === "@deepseek-ai/dsh-client-ui-primitives") return primitives;
+		throw new Error("unexpected require: " + specifier);
+	});
+	const slots2 = {};
+	plugin2.apply({
+		inject: (_deps, callback) => callback({ inputTriggers, effect: (fn) => fn() }),
+		effect: (fn) => fn(),
+		locale: { register: () => () => {}, bind: () => () => "" },
+		slots: {
+			inject: (_name, factory) => factory(),
+			register: (config, component) => {
+				slots2[config.name] = { config, component };
+				return () => {};
+			},
+		},
+	});
+	const host2 = document.createElement("div");
+	document.body.appendChild(host2);
+	const root2 = ReactDOMClient.createRoot(host2);
+	root2.render(React.createElement(slots2["settings.general.item"].component, { t }));
+	await tick(120);
+	const secondSwitch = host2.querySelectorAll('[role="switch"]')[1];
+	check(
+		"legacy fuzzyReference migrates to fuzzy",
+		secondSwitch !== undefined && secondSwitch.getAttribute("aria-checked") === "false",
+		secondSwitch && secondSwitch.getAttribute("aria-checked"),
+	);
+	root2.unmount();
+	host2.remove();
+
+	headerRoot.unmount();
+	gripRoot.unmount();
+	settingsRoot.unmount();
+	await tick(40);
+	dom.window.close();
+
+	console.log("");
+	const passed = checks - failures.length;
+	console.log(`RESULT ${passed}/${checks} passed`);
+	if (failures.length === 0) {
+		console.log("ALL CHECKS PASSED");
+		process.exit(0);
+	}
+	console.log("FAILURES (" + failures.length + "):");
+	for (const failure of failures) console.log(" - " + failure);
+	process.exit(1);
+}

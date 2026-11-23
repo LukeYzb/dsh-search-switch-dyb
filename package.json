@@ -1,0 +1,66 @@
+{
+  "name": "dsh-conversation-toolkit-dyb",
+  "version": "0.1.0",
+  "description": "One plugin, four switchable conversation tweaks: find in the current session, fuzzy @ candidates, drag the composer height, and move decision buttons to the left.",
+  "type": "module",
+  "license": "MIT",
+  "author": "yuzhibin",
+  "keywords": [
+    "dsh-plugin",
+    "dsh",
+    "deepseek-harness",
+    "conversation",
+    "find",
+    "search",
+    "composer",
+    "resize",
+    "approval",
+    "ui"
+  ],
+  "homepage": "https://github.com/<OWNER>/dsh-conversation-toolkit-dyb#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/<OWNER>/dsh-conversation-toolkit-dyb.git"
+  },
+  "bugs": {
+    "url": "https://github.com/<OWNER>/dsh-conversation-toolkit-dyb/issues"
+  },
+  "icon": "icon.svg",
+  "engines": {
+    "dsh": ">=0.2.2-rc.1 <0.3.0"
+  },
+  "dependencies": {
+    "@deepseek-ai/schemastery": "^3.19.0"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "manifestVersion": 1,
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-settings-general"
+      ]
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "dsh-conversation-toolkit-dyb",
+    "description": "一个插件四件事：搜索当前会话、@ 候选模糊匹配、拖动调整输入框高度、确认按钮靠左；设置 → 通用里可逐项开关。"
+  }
+}
