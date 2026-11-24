@@ -4,7 +4,9 @@
 
 > 本手册默认 Windows / PowerShell。macOS 设备的接入、测试与发布等价命令见 [NEW-DEVICE.md](./NEW-DEVICE.md)，脚本用 `scripts/publish.sh`。
 
-我一共核查了四件事（2026-11-20 本机）：
+**当前发布状态（2026-11-24，macOS 复核）**：`publish` / `mac` 为 0.1.1；`npm pack --dry-run` 9 个文件 / 约 26 kB；`npm publish --dry-run` 通过；干净 Web profile 的 tarball 安装、`--dump-config`、宿主模块 import 与卸载均验证通过。剩余：`npm login` 后正式发布，以及 Windows 分支验收。
+
+我一共核查了四件事（2026-11-20，Windows 本机）：
 
 | 项 | 结果 |
 |---|---|
