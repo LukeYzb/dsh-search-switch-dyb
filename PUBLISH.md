@@ -15,7 +15,9 @@
 
 ## 0. 代码仓库（已完成）
 
-仓库已建好并推送过：`git@codehub.devcloud.cn-north-4.huaweicloud.com:b4473ce753cd4612a33af528532fd6c3/dsh-conversation-toolkit-dyb.git`（华为 CodeHub，默认分支 `main`，Windows 日常开发用 `snbc_win`，macOS 用 `mac`）。`package.json` 的 `homepage` / `repository` / `bugs` 已指向它，`LICENSE` 署名是 `yuzhibin`。
+仓库已建好并推送过：`git@codehub.devcloud.cn-north-4.huaweicloud.com:b4473ce753cd4612a33af528532fd6c3/dsh-conversation-toolkit-dyb.git`（华为 CodeHub，默认分支 `main` 只放文档；`publish` 放可发布内容；设备分支 `snbc_win`（Windows）/ `mac`（macOS））。`package.json` 的 `homepage` / `repository` / `bugs` 已指向它，`LICENSE` 署名是 `yuzhibin`。
+
+发布包一律从 `publish` 分支打包；设备分支功能成熟后合入 `publish`。
 
 之后改动照常走：
 
@@ -31,6 +33,8 @@ git push
 
 ```powershell
 cd plugins\dsh-conversation-toolkit-dyb
+git switch publish
+git pull --rebase
 npm pack --dry-run
 ```
 
@@ -38,6 +42,8 @@ macOS / Linux：
 
 ```bash
 cd ~/Desktop/dsh-plugins/dsh-conversation-toolkit-dyb
+git switch publish
+git pull --rebase
 npm pack --dry-run
 ```
 
@@ -91,16 +97,15 @@ scripts/publish.sh
 
 ## 3. 代码仓库（已完成，CodeHub）
 
-`main` 是 CodeHub 上的默认分支（见第 0 节），`snbc_win` 是日常开发分支。剩下要做的是**收录前提**：华为 CodeHub 仓库没有 GitHub topic，生态目录站（`awesome-dsh-plugin` 的 `dsh-plugin` topic 扫描、dshfind/dshbase 等）目前只认 GitHub。所以要在生态里被发现，还是需要一份 GitHub 镜像仓库：
+`main` 是 CodeHub 上的默认文档分支，`publish` 是发布分支，`snbc_win` / `mac` 是设备开发分支（见第 0 节）。剩下要做的是**收录前提**：华为 CodeHub 仓库没有 GitHub topic，生态目录站（`awesome-dsh-plugin` 的 `dsh-plugin` topic 扫描、dshfind/dshbase 等）目前只认 GitHub。所以要在生态里被发现，还是需要一份 GitHub 镜像仓库：
 
 ```powershell
 git remote add github https://github.com/<OWNER>/dsh-conversation-toolkit-dyb.git
+git push github publish
 git push github main
 ```
 
-macOS 设备要镜像本分支时再执行 `git push github mac`；`main` 仍用上面的命令。
-
-然后给 GitHub 仓库加 topic：**`dsh-plugin`**（生态雷达靠它扫）。
+`publish` 供目录站 / npm 生态查看代码，`main` 供文档；设备分支不必镜像。然后给 GitHub 仓库加 topic：**`dsh-plugin`**（生态雷达靠它扫）。
 
 不用镜像、只自己用 / 内部分发的话，CodeHub 这份就够了（`dsh plugin add git+ssh://…` 也能装）。
 
@@ -128,7 +133,7 @@ macOS / Linux 同一条命令（shell 里直接跑即可）。
 
 ## 6. 版本与兼容
 
-- 现在是 `0.1.1`（`mac` 分支）。`main` / `snbc_win` 是 `0.1.0`；`0.1.1` 是 macOS 适配（`⌘F` 提示、`scripts/dev-link.mjs`、`scripts/publish.sh`、设备文档），四个功能本身不变。加功能 → `0.2.0`；只修 bug → 补丁号。
+- `publish` / `mac` 是 `0.1.1`（mac 与 publish 同源）；`snbc_win` 是 `0.1.0` Windows 设备分支；`main` 只放文档。`0.1.1` 是 macOS 适配（`⌘F` 提示、`scripts/dev-link.mjs`、`scripts/publish.sh`、设备文档），四个功能本身不变。加功能 → `0.2.0`；只修 bug → 补丁号。
 - `engines.dsh` 写的是 `>=0.2.2-rc.1 <0.3.0`：DSH 0.3 会有破坏性变更，到时候先在本机对着 0.3 跑一遍 `test/test-toolkit.js`、`test/test-full.js` 和真机，再放宽/收紧这个范围。
 - 依赖的三个宿主侧东西都是「稳定面」：`data-*` 属性、CSS 变量、三个 slot（`conversation.session.header.utilities` / `conversation.input.overlay` / `settings.general.item`）。宿主改 slot 名会直接让功能消失，但不会崩，属于可预期降级。
 

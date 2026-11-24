@@ -4,6 +4,19 @@
 
 **对话界面修正包**，不是一个搜索全家桶。一个插件、设置里一行开关，装完只在四处动刀，全部可单独关掉。
 
+## 分支模型
+
+| 分支 | 用途 | 版本 |
+|---|---|---|
+| `main` | 产品 / 发布 / 设备文档，不放代码 | — |
+| `publish` | 发布分支：可发布内容（本分支） | 0.1.1 |
+| `mac` | macOS 设备工作分支（与 publish 同步） | 0.1.1 |
+| `snbc_win` | Windows 设备开发分支 | 0.1.0 |
+
+- 发布包从 `publish` 的仓库根目录打包；
+- 文档改动先落 `main`，再同步到 `publish` / 设备分支；
+- macOS 新设备接入见 [NEW-DEVICE.md](./NEW-DEVICE.md)。
+
 ## 两条主打（市面没有同类）
 
 **1. 确认按钮靠左** — 审批、提问、计划确认这三类「等你判断」的卡片，操作按钮一直在右下角，离内容起点很远。插件把按钮组挪到左下角：
@@ -49,14 +62,16 @@
 dsh plugin --profile web add dsh-conversation-toolkit-dyb --registry https://registry.npmjs.org
 ```
 
-本机开发（macOS，源码目录以 `link:` 方式接入）：
+本机/源码安装（发布分支以 `link:` 方式接入）：
 
 ```bash
-git clone --branch mac git@codehub.devcloud.cn-north-4.huaweicloud.com:b4473ce753cd4612a33af528532fd6c3/dsh-conversation-toolkit-dyb.git
+git clone --branch publish git@codehub.devcloud.cn-north-4.huaweicloud.com:b4473ce753cd4612a33af528532fd6c3/dsh-conversation-toolkit-dyb.git
 cd dsh-conversation-toolkit-dyb
 dsh plugin --profile web add "$PWD" --registry https://registry.npmjs.org
 node scripts/dev-link.mjs        # 让宿主半边与测试解析 @deepseek-ai/schemastery
 ```
+
+macOS 设备开发把 `--branch publish` 换成 `--branch mac`，Windows 设备开发换成 `--branch snbc_win`。`dev-link.mjs` 只在本地 `link:` 安装或跑测试时需要；从 npm 安装会正常装依赖，不需要这一步。
 
 也可以在「设置 → 插件 → 添加插件」里选本目录，效果相同。装完刷新页面或重启 DSH 均可；rc.5 的 client-hmr 会把新启用的插件图推给已经打开的页面，但宿主半边（`index.js` 等）的改动仍需重启或重开插件（见「开发」）。完整设备清单见 [NEW-DEVICE.md](./NEW-DEVICE.md)。
 
@@ -84,7 +99,7 @@ node scripts/dev-link.mjs        # 让宿主半边与测试解析 @deepseek-ai/s
 
 ## 开发
 
-macOS 设备工作分支是 `mac`（`0.1.1`）；`main` 与 `snbc_win` 当前都指向 `0.1.0` 的同一提交，是 Windows 设备的基线。`0.1.1` 只做 macOS 适配：快捷键提示按平台显示 `⌘F`、本地依赖链接脚本 `scripts/dev-link.mjs`、发布脚本 `scripts/publish.sh` 和设备文档 [NEW-DEVICE.md](./NEW-DEVICE.md)，四个功能本身不变。
+`publish` 与 `mac` 都是 `0.1.1`（mac 与 publish 同源）；`snbc_win` 是 `0.1.0` Windows 设备分支；`main` 只放文档。`0.1.1` 相对 0.1.0 增加 macOS 适配：快捷键提示按平台显示 `⌘F`、本地依赖链接脚本 `scripts/dev-link.mjs`、发布脚本 `scripts/publish.sh` 和设备文档 [NEW-DEVICE.md](./NEW-DEVICE.md)，四个功能本身不变。
 
 首次开发准备与测试：
 

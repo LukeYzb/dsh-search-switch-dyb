@@ -14,7 +14,7 @@
 | profile | `~/.dsh/profiles/web` |
 | 源码目录 | `~/Desktop/dsh-plugins/dsh-conversation-toolkit-dyb` |
 
-`main` 与 `snbc_win` 当前指向同一提交（Windows 基线，插件代码相同）；`mac` 额外放 macOS 的安装、测试、发布工具与本文档。功能改动先落在设备分支，文档改动两边同步。
+`main` 只放文档；`publish` 是 0.1.1 发布分支；`mac` 与 `publish` 同源，是 macOS 设备分支；`snbc_win` 仍是 0.1.0 Windows 设备分支。文档改动先落 `main`，再同步到 `publish` / 设备分支，功能改动先进设备分支。
 
 ## 1. 前置检查
 
@@ -51,9 +51,12 @@ Host codehub.devcloud.cn-north-4.huaweicloud.com
 ```bash
 mkdir -p ~/Desktop/dsh-plugins
 cd ~/Desktop/dsh-plugins
+# 普通安装 / 发布：publish；macOS 开发：mac
 git clone --branch mac git@codehub.devcloud.cn-north-4.huaweicloud.com:b4473ce753cd4612a33af528532fd6c3/dsh-conversation-toolkit-dyb.git
 cd dsh-conversation-toolkit-dyb
 ```
+
+普通安装用 `--branch publish`，macOS 开发用 `--branch mac`，两者当前同源。
 
 **克隆后不要移动/改名目录**：profile 里保存的是该目录的绝对 `link:` 路径，移动后插件会加载失败。
 
@@ -115,7 +118,7 @@ git commit -m "…"
 git push
 ```
 
-- 功能改动进设备分支；文档改动先落 `main`，再同步到 `mac` / `snbc_win`；
+- 功能改动进设备分支；文档改动先落 `main`，再同步到 `publish` / `mac` / `snbc_win`；
 - 改完 `package.json` 版本要同步 `README.md` / `PUBLISH.md` 里的版本描述（当前 `0.1.1`）；
 - 发布用 `scripts/publish.sh`（macOS/Linux）或 `scripts/publish.ps1`（Windows），先跑 `--dry-run`。
 
