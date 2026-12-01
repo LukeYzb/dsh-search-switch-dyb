@@ -10,6 +10,7 @@
  * 运行：node test/test-toolkit.js（在仓库根目录或 test/ 均可）
  */
 const { JSDOM } = require("jsdom");
+const path = require("node:path");
 
 const dom = new JSDOM(
 	`<!doctype html><html><head><style data-host-css>
@@ -136,7 +137,8 @@ const primitives = {
 	console.log("# module + apply");
 	let captured = null;
 	window.__ModuleLoader__ = { load: (registration) => (captured = registration) };
-	require("../client.js");
+	// client.js 是 ESM（包里 type: module），用动态 import 载入
+	await import(require("node:url").pathToFileURL(path.resolve(__dirname, "..", "client.js")).href);
 	check("loader.load called", captured !== null);
 	check("registration id", captured && captured.id === "dsh-conversation-toolkit-dyb", captured && captured.id);
 

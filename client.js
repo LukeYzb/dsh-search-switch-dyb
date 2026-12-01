@@ -47,6 +47,10 @@ window.__ModuleLoader__.load({
 		// ---------- 功能二：输入框高度 ----------
 		const PIN_VAR = "--dsh-composer-pin-h";
 		const COMPOSER_HEIGHT_KEY = "dsh.composer-resize:height";
+		/** 折叠态：存折叠后的滚动区高度（px），存在即表示当前折叠。 */
+		const COMPOSER_COLLAPSED_KEY = "dsh.composer-resize:collapsed";
+		/** 折叠前的状态：一个数字（原先钉的高度）或 "auto"（原先自动增高）。 */
+		const COMPOSER_EXPAND_KEY = "dsh.composer-resize:expand";
 		const COMPOSER_MIN_H = 80;
 		const COMPOSER_MAX_H = 500;
 		const COMPOSER_STEP = 24;
@@ -261,7 +265,7 @@ window.__ModuleLoader__.load({
 			fuzzyTag: "近似",
 			truncated: "只显示前 {n} 处",
 			"grip.label": "拖动调整输入框高度，双击复位",
-			"grip.title": "拖动调整高度 · 双击复位",
+			"grip.title": "拖动调整高度 · 双击折叠/展开",
 		};
 
 		const ZH = {
@@ -298,7 +302,7 @@ window.__ModuleLoader__.load({
 			fuzzyTag: "近似",
 			truncated: "只显示前 {n} 处",
 			"grip.label": "拖动调整输入框高度，双击复位",
-			"grip.title": "拖动调整高度 · 双击复位",
+			"grip.title": "拖动调整高度 · 双击折叠/展开",
 		};
 
 		const EN = {
@@ -338,7 +342,7 @@ window.__ModuleLoader__.load({
 			fuzzyTag: "Near",
 			truncated: "Showing the first {n}",
 			"grip.label": "Drag to resize the composer; double-click to reset",
-			"grip.title": "Drag to resize · double-click to reset",
+			"grip.title": "Drag to resize · double-click to collapse/expand",
 		};
 
 		function translator(bind) {
@@ -449,7 +453,8 @@ window.__ModuleLoader__.load({
 				const now = Date.now();
 				if (now - lastTapRef.current < 350) {
 					lastTapRef.current = 0;
-					options.onReset();
+					const toggle = typeof options.onToggle === "function" ? options.onToggle : options.onReset;
+					toggle();
 					return;
 				}
 				lastTapRef.current = now;
@@ -1328,8 +1333,78 @@ window.__ModuleLoader__.load({
 		}
 
 		function baseComposerHeight(node) {
+			const collapsed = readNumber(COMPOSER_COLLAPSED_KEY);
+			if (collapsed !== null) return collapsed;
 			const pinned = readNumber(COMPOSER_HEIGHT_KEY);
 			return pinned === null ? measureComposer(node) : clampComposerHeight(pinned);
+		}
+
+		/** 折叠后 = 两行文字的高度（含上下内边距）。 */
+		function collapsedComposerHeight(node) {
+			const scroll = scrollOf(seatOf(node));
+			if (scroll === null) return 56;
+			const style = window.getComputedStyle(scroll);
+			const lineHeight = Number.parseFloat(style.lineHeight);
+			const padding =
+				(Number.parseFloat(style.paddingTop) || 0) + (Number.parseFloat(style.paddingBottom) || 0);
+			const line = Number.isFinite(lineHeight) && lineHeight > 0 ? lineHeight : 24;
+			return Math.max(24, Math.round(line * 2 + padding));
+		}
+
+		function clearComposerCollapsed() {
+			try {
+				window.localStorage.removeItem(COMPOSER_COLLAPSED_KEY);
+				window.localStorage.removeItem(COMPOSER_EXPAND_KEY);
+			} catch (error) {
+				/* 忽略 */
+			}
+		}
+
+		/**
+		 * 双击输入框：折叠到两行 ↔ 还原到折叠前的状态。
+		 * 折叠前如果是钉住的高度就还原那个高度；原来是自动增高就还原自动。
+		 * @param node - 输入框内的任意节点（用来量行高）。
+		 * @returns "collapsed" | "expanded"
+		 */
+		function toggleComposerCollapse(node) {
+			try {
+				const collapsed = readNumber(COMPOSER_COLLAPSED_KEY);
+				if (collapsed !== null) {
+					const remembered = window.localStorage.getItem(COMPOSER_EXPAND_KEY);
+					clearComposerCollapsed();
+					if (remembered === null || remembered === "auto") {
+						applyPin(null);
+						window.localStorage.removeItem(COMPOSER_HEIGHT_KEY);
+					} else {
+						const value = clampComposerHeight(Number(remembered));
+						applyPin(value);
+						writeNumber(COMPOSER_HEIGHT_KEY, value);
+					}
+					return "expanded";
+				}
+				const pinned = readNumber(COMPOSER_HEIGHT_KEY);
+				window.localStorage.setItem(
+					COMPOSER_EXPAND_KEY,
+					pinned === null ? "auto" : String(clampComposerHeight(pinned)),
+				);
+				const height = collapsedComposerHeight(node);
+				window.localStorage.setItem(COMPOSER_COLLAPSED_KEY, String(height));
+				applyPin(height);
+				return "collapsed";
+			} catch (error) {
+				return "expanded";
+			}
+		}
+
+		/** 挂载 / 窗口缩放后按存储恢复高度：折叠态优先。 */
+		function restoreComposerPin(node) {
+			const collapsed = readNumber(COMPOSER_COLLAPSED_KEY);
+			if (collapsed !== null) {
+				applyPin(collapsed);
+				return;
+			}
+			const saved = readNumber(COMPOSER_HEIGHT_KEY);
+			if (saved !== null) applyPin(clampComposerHeight(saved));
 		}
 
 		function ComposerGrip(props) {
@@ -1345,20 +1420,19 @@ window.__ModuleLoader__.load({
 					applyPin(null);
 					return undefined;
 				}
-				const saved = readNumber(COMPOSER_HEIGHT_KEY);
-				if (saved !== null) applyPin(clampComposerHeight(saved));
+				restoreComposerPin(ref.current);
 				return () => applyPin(null);
 			}, [enabled]);
 
 			React.useEffect(() => {
 				if (!enabled) return undefined;
-				const onResize = () => {
-					const saved = readNumber(COMPOSER_HEIGHT_KEY);
-					if (saved !== null) applyPin(clampComposerHeight(saved));
-				};
+				const onResize = () => restoreComposerPin(ref.current);
 				window.addEventListener("resize", onResize);
 				return () => window.removeEventListener("resize", onResize);
 			}, [enabled]);
+
+			// 双击输入框任意空白/文字 → 折叠到两行；再双击还原
+			// （监听挂在 document 上，所有输入框共用一套逻辑，见 apply 里的注册）
 
 			React.useEffect(() => {
 				return () => document.documentElement.classList.remove(DRAG_ROOT_CLASS);
@@ -1366,6 +1440,7 @@ window.__ModuleLoader__.load({
 
 			const commit = (value) => {
 				const next = clampComposerHeight(value);
+				clearComposerCollapsed();
 				applyPin(next);
 				writeNumber(COMPOSER_HEIGHT_KEY, next);
 				return next;
@@ -1373,6 +1448,7 @@ window.__ModuleLoader__.load({
 
 			const reset = () => {
 				applyPin(null);
+				clearComposerCollapsed();
 				try {
 					window.localStorage.removeItem(COMPOSER_HEIGHT_KEY);
 				} catch (error) {
@@ -1389,6 +1465,7 @@ window.__ModuleLoader__.load({
 				onPreview: (value) => applyPin(value),
 				onCommit: commit,
 				onReset: reset,
+				onToggle: () => toggleComposerCollapse(ref.current),
 				onActiveChange: setActive,
 			});
 
@@ -1758,6 +1835,23 @@ window.__ModuleLoader__.load({
 					if (disposeActions !== null) disposeActions();
 				};
 			}, "conversation-toolkit: feature styles");
+
+			// 双击输入框：折叠到两行 ↔ 还原。挂在 document 上，所有输入框共用；
+			// 按钮、菜单、卡片 chip 和上沿把手（自己处理双击）不参与。
+			ctx.effect(() => {
+				const onDoubleClick = (event) => {
+					if (!getSettings().composerHeight) return;
+					const target = event.target;
+					if (target === null || target === undefined || typeof target.closest !== "function") return;
+					if (target.closest("button, [role='button'], [role='menu'], [data-composer-chip]") !== null) return;
+					if (target.closest("." + GRIP_CLASS) !== null) return;
+					const seat = target.closest("[data-composer-seat]");
+					if (seat === null) return;
+					toggleComposerCollapse(seat);
+				};
+				document.addEventListener("dblclick", onDoubleClick);
+				return () => document.removeEventListener("dblclick", onDoubleClick);
+			}, "conversation-toolkit: double-click collapse");
 
 			ctx.effect(() => {
 				const onKeyDown = (event) => {

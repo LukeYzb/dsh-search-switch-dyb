@@ -249,8 +249,8 @@ async function runDomSuite() {
 	console.log("# B. 模块与槽位");
 	let captured = null;
 	window.__ModuleLoader__ = { load: (registration) => (captured = registration) };
-	delete require.cache[path.join(pluginDir, "client.js")];
-	require(path.join(pluginDir, "client.js"));
+	// client.js 是 ESM（包里 type: module），用动态 import 载入
+	await import(pathToFileURL(path.join(pluginDir, "client.js")).href);
 	check("loader.load called", captured !== null);
 	check("registration id equals package name", captured.id === pkg.name, captured.id);
 
@@ -539,6 +539,92 @@ async function runDomSuite() {
 	switches()[2].dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
 	await tick(80);
 	check("composer switch on restores grip", gripHost.querySelector(".ctk-grip") !== null);
+
+	console.log("# J2. 双击折叠 / 再双击还原");
+	const gripNow = () => gripHost.querySelector(".ctk-grip");
+	const pinOf = () => document.documentElement.style.getPropertyValue("--dsh-composer-pin-h");
+	const composerScroll = document.querySelector("[data-input-scroll]");
+	const dblclick = (node) => node.dispatchEvent(new window.MouseEvent("dblclick", { bubbles: true }));
+
+	check("starts with no pin", pinOf() === "", pinOf());
+	const collapsedStored = () => window.localStorage.getItem("dsh.composer-resize:collapsed");
+	const collapsedPin = () => collapsedStored() + "px";
+	dblclick(composerScroll);
+	await tick(60);
+	check(
+		"double-click collapses to two lines",
+		collapsedStored() !== null && pinOf() === collapsedPin() && Number.parseInt(pinOf(), 10) < 80,
+		pinOf() + " / stored=" + collapsedStored(),
+	);
+	check(
+		"previous state remembered as auto",
+		window.localStorage.getItem("dsh.composer-resize:expand") === "auto",
+		window.localStorage.getItem("dsh.composer-resize:expand"),
+	);
+	dblclick(composerScroll);
+	await tick(60);
+	check("second double-click restores auto", pinOf() === "", pinOf());
+	check("collapsed flag cleared", window.localStorage.getItem("dsh.composer-resize:collapsed") === null);
+
+	// 先钉一个高度，再折叠 / 还原，必须回到那个高度
+	gripNow().dispatchEvent(
+		new window.MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, clientY: 300 }),
+	);
+	gripNow().dispatchEvent(new window.MouseEvent("pointermove", { bubbles: true, clientY: 200 }));
+	gripNow().dispatchEvent(new window.MouseEvent("pointerup", { bubbles: true, clientY: 200 }));
+	await tick(60);
+	const pinnedHeight = pinOf();
+	check("pinned before collapsing", /^\d+px$/.test(pinnedHeight), pinnedHeight);
+	dblclick(composerScroll);
+	await tick(60);
+	check("collapse overrides the pin", pinOf() === collapsedPin(), pinOf());
+	dblclick(composerScroll);
+	await tick(60);
+	check("restore returns the pinned height", pinOf() === pinnedHeight, pinOf());
+
+	// 上沿把手双击同样切换
+	gripNow().dispatchEvent(
+		new window.MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, clientY: 300 }),
+	);
+	gripNow().dispatchEvent(new window.MouseEvent("pointerup", { bubbles: true, clientY: 300 }));
+	gripNow().dispatchEvent(
+		new window.MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, clientY: 300 }),
+	);
+	gripNow().dispatchEvent(new window.MouseEvent("pointerup", { bubbles: true, clientY: 300 }));
+	await tick(60);
+	check("double-tap on the grip collapses", pinOf() === collapsedPin(), pinOf());
+	gripNow().dispatchEvent(
+		new window.MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, clientY: 300 }),
+	);
+	gripNow().dispatchEvent(new window.MouseEvent("pointerup", { bubbles: true, clientY: 300 }));
+	gripNow().dispatchEvent(
+		new window.MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, clientY: 300 }),
+	);
+	gripNow().dispatchEvent(new window.MouseEvent("pointerup", { bubbles: true, clientY: 300 }));
+	await tick(60);
+	check("double-tap again expands", pinOf() === pinnedHeight, pinOf());
+
+	// 按钮上的双击不应该折叠
+	const fakeSend = document.createElement("button");
+	fakeSend.type = "button";
+	fakeSend.textContent = "发送";
+	composerScroll.parentElement.appendChild(fakeSend);
+	const beforeButtonClick = pinOf();
+	dblclick(fakeSend);
+	await tick(40);
+	check("double-click on a button does not toggle", pinOf() === beforeButtonClick, pinOf());
+	fakeSend.remove();
+
+	// 拖动之后折叠标记必须被清掉
+	dblclick(composerScroll);
+	await tick(40);
+	gripNow().dispatchEvent(
+		new window.MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, clientY: 300 }),
+	);
+	gripNow().dispatchEvent(new window.MouseEvent("pointermove", { bubbles: true, clientY: 260 }));
+	gripNow().dispatchEvent(new window.MouseEvent("pointerup", { bubbles: true, clientY: 260 }));
+	await tick(40);
+	check("dragging clears the collapsed flag", window.localStorage.getItem("dsh.composer-resize:collapsed") === null);
 
 	console.log("# K. 确认按钮靠左");
 	const actionsCss = document.querySelector('style[data-part="actions"]')?.textContent ?? "";
