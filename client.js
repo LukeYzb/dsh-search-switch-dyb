@@ -1456,14 +1456,40 @@ window.__ModuleLoader__.load({
 				}
 			};
 
+			// 折叠态下拖动：下限跟着当前高度走，否则第一次移动就会被 80px 的最小值弹上去
+			const dragFloorRef = React.useRef(COMPOSER_MIN_H);
+
+			const readStart = () => {
+				const collapsed = readNumber(COMPOSER_COLLAPSED_KEY);
+				dragFloorRef.current = collapsed !== null ? collapsed : COMPOSER_MIN_H;
+				return baseComposerHeight(ref.current);
+			};
+
+			const dragClamp = (value) => {
+				const viewport = window.innerHeight || 900;
+				const max = Math.max(COMPOSER_MIN_H + COMPOSER_STEP, Math.min(COMPOSER_MAX_H, viewport - 120));
+				const rounded = Math.round(Number(value));
+				if (!Number.isFinite(rounded)) return dragFloorRef.current;
+				return Math.min(Math.max(rounded, dragFloorRef.current), max);
+			};
+
+			const dragCommit = (value) => {
+				// 几乎没动（还停在被折叠的高度）就保持折叠，避免松手时忽然弹到 80px
+				if (dragFloorRef.current < COMPOSER_MIN_H && value <= dragFloorRef.current) {
+					applyPin(dragFloorRef.current);
+					return dragFloorRef.current;
+				}
+				return commit(Math.max(value, COMPOSER_MIN_H));
+			};
+
 			const drag = useVerticalDrag({
 				ref,
 				direction: -1,
 				step: COMPOSER_STEP,
-				readStart: () => baseComposerHeight(ref.current),
-				clamp: clampComposerHeight,
+				readStart,
+				clamp: dragClamp,
 				onPreview: (value) => applyPin(value),
-				onCommit: commit,
+				onCommit: dragCommit,
 				onReset: reset,
 				onToggle: () => toggleComposerCollapse(ref.current),
 				onActiveChange: setActive,

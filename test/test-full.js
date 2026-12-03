@@ -626,6 +626,35 @@ async function runDomSuite() {
 	await tick(40);
 	check("dragging clears the collapsed flag", window.localStorage.getItem("dsh.composer-resize:collapsed") === null);
 
+	// 折叠态往上拖：第一下不能先跳到 80px，要跟着指针走
+	dblclick(composerScroll);
+	await tick(60);
+	const floor = Number.parseInt(collapsedPin(), 10);
+	gripNow().dispatchEvent(
+		new window.MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, clientY: 300 }),
+	);
+	gripNow().dispatchEvent(new window.MouseEvent("pointermove", { bubbles: true, clientY: 290 }));
+	await tick(40);
+	check(
+		"drag from collapsed tracks the pointer (no jump to 80)",
+		Number.parseInt(pinOf(), 10) === floor + 10,
+		pinOf() + " (floor=" + floor + ")",
+	);
+	gripNow().dispatchEvent(new window.MouseEvent("pointerup", { bubbles: true, clientY: 290 }));
+	await tick(40);
+	check("release below the normal minimum settles at 80", pinOf() === "80px", pinOf());
+	check("collapsed flag cleared by the drag", window.localStorage.getItem("dsh.composer-resize:collapsed") === null);
+
+	// 折叠态几乎没动：松手保持折叠，不弹到 80
+	dblclick(composerScroll);
+	await tick(60);
+	gripNow().dispatchEvent(
+		new window.MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, clientY: 300 }),
+	);
+	gripNow().dispatchEvent(new window.MouseEvent("pointerup", { bubbles: true, clientY: 300 }));
+	await tick(40);
+	check("tap on the grip keeps the collapsed height", pinOf() === collapsedPin(), pinOf());
+
 	console.log("# K. 确认按钮靠左");
 	const actionsCss = document.querySelector('style[data-part="actions"]')?.textContent ?? "";
 	check("approval anchor", actionsCss.includes("[data-approval-key]"));
