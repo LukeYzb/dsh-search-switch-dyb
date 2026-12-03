@@ -3,7 +3,7 @@
  *
  * 1. 搜索当前会话：会话头部放大镜 / Ctrl+F（macOS ⌘F），左上角落出搜索面板（可拖高度）。
  * 2. 模糊匹配：搜索面板与 @ 会话候选共用；搜索里字与字之间最多隔 5 个字符。
- * 3. 拖动调整输入框高度：输入框上沿把手，最小两行、最大 500px。
+ * 3. 拖动调整输入框高度：输入框上沿把手，最小三行、最大 500px；双击输入框折叠/展开。
  * 4. 确认按钮靠左：审批 / 提问 / 计划确认卡片的操作按钮从右下角挪到左下角。
  *
  * 设置：设置 → 通用 → 「dsh-conversation-toolkit-dyb」一行四个开关，存 localStorage
@@ -35,6 +35,10 @@ window.__ModuleLoader__.load({
 		const FIND_EVENT_OPEN = "dsh-conversation-toolkit-dyb:find-open";
 		const FIND_HEIGHT_KEY = "dsh.conversation-toolkit:find-height";
 		const FIND_HEIGHT_LEGACY = "dsh.conversation-find:height";
+		/** 折叠态：存在即表示面板已折叠到最小高度。 */
+		const FIND_COLLAPSED_KEY = "dsh.conversation-toolkit:find-collapsed";
+		/** 折叠前的高度（数字）或 "default"（原来就是默认高度）。 */
+		const FIND_EXPAND_KEY = "dsh.conversation-toolkit:find-expand";
 		const HIGHLIGHT_ALL = "dsh-conversation-toolkit-dyb";
 		const HIGHLIGHT_CURRENT = "dsh-conversation-toolkit-dyb-current";
 		const FIND_MIN_H = 140;
@@ -239,7 +243,7 @@ window.__ModuleLoader__.load({
 			"settings.fuzzy": "模糊匹配",
 			"settings.fuzzyHint": "会话内搜索与 @ 候选都支持乱序、多词匹配（精确命中优先）",
 			"settings.composerHeight": "拖动调整输入框高度",
-			"settings.composerHeightHint": "输入框上沿的把手，最小两行、最大 500px；双击输入框折叠/展开",
+			"settings.composerHeightHint": "输入框上沿的把手，最小三行、最大 500px；双击输入框折叠/展开",
 			"settings.actionsLeft": "确认按钮靠左",
 			"settings.actionsLeftHint": "审批、提问、计划确认卡片的按钮从右下角挪到左下角",
 			"settings.reset": "恢复默认",
@@ -276,7 +280,7 @@ window.__ModuleLoader__.load({
 			"settings.fuzzy": "模糊匹配",
 			"settings.fuzzyHint": "会话内搜索与 @ 候选都支持乱序、多词匹配（精确命中优先）",
 			"settings.composerHeight": "拖动调整输入框高度",
-			"settings.composerHeightHint": "输入框上沿的把手，最小两行、最大 500px；双击输入框折叠/展开",
+			"settings.composerHeightHint": "输入框上沿的把手，最小三行、最大 500px；双击输入框折叠/展开",
 			"settings.actionsLeft": "确认按钮靠左",
 			"settings.actionsLeftHint": "审批、提问、计划确认卡片的按钮从右下角挪到左下角",
 			"settings.reset": "恢复默认",
@@ -315,7 +319,7 @@ window.__ModuleLoader__.load({
 				"Both the in-conversation search and @ candidates match out of order and across words; exact hits come first",
 			"settings.composerHeight": "Drag to resize the composer",
 			"settings.composerHeightHint":
-				"Handle on the composer's top edge, from two lines up to 500px; double-click the composer to collapse/expand",
+				"Handle on the composer's top edge, from three lines up to 500px; double-click the composer to collapse/expand",
 			"settings.actionsLeft": "Decision buttons on the left",
 			"settings.actionsLeftHint":
 				"Moves approval, question, and plan-review buttons from the bottom-right to the bottom-left",
@@ -519,10 +523,50 @@ window.__ModuleLoader__.load({
 		}
 
 		function readFindHeight() {
+			if (readNumber(FIND_COLLAPSED_KEY) !== null) return clampFindHeight(FIND_MIN_H);
 			const saved = readNumber(FIND_HEIGHT_KEY);
 			if (saved !== null) return clampFindHeight(saved);
 			const legacy = readNumber(FIND_HEIGHT_LEGACY);
 			return legacy === null ? clampFindHeight(FIND_DEFAULT_H) : clampFindHeight(legacy);
+		}
+
+		function isFindCollapsed() {
+			return readNumber(FIND_COLLAPSED_KEY) !== null;
+		}
+
+		function clearFindCollapsed() {
+			try {
+				window.localStorage.removeItem(FIND_COLLAPSED_KEY);
+				window.localStorage.removeItem(FIND_EXPAND_KEY);
+			} catch (error) {
+				/* 忽略 */
+			}
+		}
+
+		/**
+		 * 双击搜索面板：折叠到最小高度 ↔ 还原到折叠前的高度（原来是默认高度就回默认）。
+		 * @param currentHeight - 当前高度，折叠前记下来用于还原。
+		 * @returns 切换后的高度
+		 */
+		function toggleFindCollapsed(currentHeight) {
+			if (isFindCollapsed()) {
+				const remembered = window.localStorage.getItem(FIND_EXPAND_KEY);
+				clearFindCollapsed();
+				if (remembered === null || remembered === "default") return clampFindHeight(FIND_DEFAULT_H);
+				const value = Number(remembered);
+				return Number.isFinite(value) ? clampFindHeight(value) : clampFindHeight(FIND_DEFAULT_H);
+			}
+			try {
+				const current = Math.round(Number(currentHeight));
+				window.localStorage.setItem(
+					FIND_EXPAND_KEY,
+					Number.isFinite(current) && current !== FIND_DEFAULT_H ? String(current) : "default",
+				);
+				window.localStorage.setItem(FIND_COLLAPSED_KEY, String(FIND_MIN_H));
+			} catch (error) {
+				/* 忽略 */
+			}
+			return clampFindHeight(FIND_MIN_H);
 		}
 
 		function panelBox(height) {
@@ -1030,6 +1074,10 @@ window.__ModuleLoader__.load({
 				if (commit) writeNumber(FIND_HEIGHT_KEY, next);
 			}, [box.maxHeight]);
 
+			const toggleCollapse = () => {
+				applyPanelHeight(toggleFindCollapsed(heightRef.current), true);
+			};
+
 			const drag = useVerticalDrag({
 				ref: gripRef,
 				direction: 1,
@@ -1039,6 +1087,7 @@ window.__ModuleLoader__.load({
 				onPreview: (value) => applyPanelHeight(value, false),
 				onCommit: (value) => applyPanelHeight(value, true),
 				onReset: () => applyPanelHeight(FIND_DEFAULT_H, true),
+				onToggle: toggleCollapse,
 				onActiveChange: setResizing,
 			});
 
@@ -1142,6 +1191,14 @@ window.__ModuleLoader__.load({
 					"aria-label": t("open"),
 					onKeyDown: onRootKeyDown,
 					onPointerDown: (event) => event.stopPropagation(),
+					// 双击面板（输入框、结果之外的空白、标题栏）折叠到最小高度，再双击还原
+					onDoubleClick: (event) => {
+						const target = event.target;
+						if (target !== null && target !== undefined && typeof target.closest === "function") {
+							if (target.closest("button, [role='button'], .ctk-sizegrip") !== null) return;
+						}
+						toggleCollapse();
+					},
 				},
 				h(
 					"div",
@@ -1340,16 +1397,16 @@ window.__ModuleLoader__.load({
 			return pinned === null ? measureComposer(node) : clampComposerHeight(pinned);
 		}
 
-		/** 折叠后 = 两行文字的高度（含上下内边距）。 */
+		/** 折叠后 = 三行文字的高度（含上下内边距）。 */
 		function collapsedComposerHeight(node) {
 			const scroll = scrollOf(seatOf(node));
-			if (scroll === null) return 56;
+			if (scroll === null) return COMPOSER_MIN_H;
 			const style = window.getComputedStyle(scroll);
 			const lineHeight = Number.parseFloat(style.lineHeight);
 			const padding =
 				(Number.parseFloat(style.paddingTop) || 0) + (Number.parseFloat(style.paddingBottom) || 0);
 			const line = Number.isFinite(lineHeight) && lineHeight > 0 ? lineHeight : 24;
-			return Math.max(24, Math.round(line * 2 + padding));
+			return Math.max(COMPOSER_MIN_H, Math.round(line * 3 + padding));
 		}
 
 		function clearComposerCollapsed() {

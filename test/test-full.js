@@ -512,6 +512,40 @@ async function runDomSuite() {
 		window.localStorage.getItem("dsh.conversation-toolkit:find-height"),
 	);
 
+	console.log("# I2. 搜索面板双击折叠 / 还原");
+	const panelBox = () => document.querySelector("body > .ctk-panel");
+	const panelHeight = () => Number.parseInt(panelBox().style.height, 10);
+	const dbl = (node) => node.dispatchEvent(new window.MouseEvent("dblclick", { bubbles: true }));
+	dbl(panelBox());
+	await tick(60);
+	check("panel double-click collapses to the minimum", panelHeight() === 140, String(panelHeight()));
+	check(
+		"panel collapsed flag stored",
+		window.localStorage.getItem("dsh.conversation-toolkit:find-collapsed") === "140",
+		window.localStorage.getItem("dsh.conversation-toolkit:find-collapsed"),
+	);
+	dbl(panelBox());
+	await tick(60);
+	check("panel double-click restores the previous height", panelHeight() === 320, String(panelHeight()));
+	check(
+		"panel collapsed flag cleared",
+		window.localStorage.getItem("dsh.conversation-toolkit:find-collapsed") === null,
+	);
+	// 把手双击同样切换
+	const panelGrip = panelBox().querySelector(".ctk-sizegrip");
+	const tapGrip = () => {
+		panelGrip.dispatchEvent(new window.MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, clientY: 200 }));
+		panelGrip.dispatchEvent(new window.MouseEvent("pointerup", { bubbles: true, clientY: 200 }));
+	};
+	tapGrip();
+	tapGrip();
+	await tick(60);
+	check("panel grip double-tap collapses", panelHeight() === 140, String(panelHeight()));
+	tapGrip();
+	tapGrip();
+	await tick(60);
+	check("panel grip double-tap expands", panelHeight() === 320, String(panelHeight()));
+
 	console.log("# J. 输入框高度功能");
 	const composerGrip = gripHost.querySelector(".ctk-grip");
 	check("composer grip is a separator", composerGrip.getAttribute("role") === "separator");
@@ -552,8 +586,8 @@ async function runDomSuite() {
 	dblclick(composerScroll);
 	await tick(60);
 	check(
-		"double-click collapses to two lines",
-		collapsedStored() !== null && pinOf() === collapsedPin() && Number.parseInt(pinOf(), 10) < 80,
+		"double-click collapses to three lines",
+		collapsedStored() !== null && pinOf() === collapsedPin() && Number.parseInt(pinOf(), 10) < 120,
 		pinOf() + " / stored=" + collapsedStored(),
 	);
 	check(
