@@ -3,7 +3,7 @@
  *
  * 1. 搜索当前会话：会话头部放大镜 / Ctrl+F（macOS ⌘F），左上角落出搜索面板（可拖高度）。
  * 2. 模糊匹配：搜索面板与 @ 会话候选共用；搜索里字与字之间最多隔 5 个字符。
- * 3. 拖动调整输入框高度：输入框上沿把手，80–500px，双击复位。
+ * 3. 拖动调整输入框高度：输入框上沿把手，最小两行、最大 500px。
  * 4. 确认按钮靠左：审批 / 提问 / 计划确认卡片的操作按钮从右下角挪到左下角。
  *
  * 设置：设置 → 通用 → 「dsh-conversation-toolkit-dyb」一行四个开关，存 localStorage
@@ -51,7 +51,7 @@ window.__ModuleLoader__.load({
 		const COMPOSER_COLLAPSED_KEY = "dsh.composer-resize:collapsed";
 		/** 折叠前的状态：一个数字（原先钉的高度）或 "auto"（原先自动增高）。 */
 		const COMPOSER_EXPAND_KEY = "dsh.composer-resize:expand";
-		const COMPOSER_MIN_H = 80;
+		const COMPOSER_MIN_H = 48;
 		const COMPOSER_MAX_H = 500;
 		const COMPOSER_STEP = 24;
 		const COMPOSER_DEFAULT_H = 336;
@@ -239,7 +239,7 @@ window.__ModuleLoader__.load({
 			"settings.fuzzy": "模糊匹配",
 			"settings.fuzzyHint": "会话内搜索与 @ 候选都支持乱序、多词匹配（精确命中优先）",
 			"settings.composerHeight": "拖动调整输入框高度",
-			"settings.composerHeightHint": "输入框上沿的把手，80–500px，双击复位",
+			"settings.composerHeightHint": "输入框上沿的把手，最小两行、最大 500px；双击输入框折叠/展开",
 			"settings.actionsLeft": "确认按钮靠左",
 			"settings.actionsLeftHint": "审批、提问、计划确认卡片的按钮从右下角挪到左下角",
 			"settings.reset": "恢复默认",
@@ -276,7 +276,7 @@ window.__ModuleLoader__.load({
 			"settings.fuzzy": "模糊匹配",
 			"settings.fuzzyHint": "会话内搜索与 @ 候选都支持乱序、多词匹配（精确命中优先）",
 			"settings.composerHeight": "拖动调整输入框高度",
-			"settings.composerHeightHint": "输入框上沿的把手，80–500px，双击复位",
+			"settings.composerHeightHint": "输入框上沿的把手，最小两行、最大 500px；双击输入框折叠/展开",
 			"settings.actionsLeft": "确认按钮靠左",
 			"settings.actionsLeftHint": "审批、提问、计划确认卡片的按钮从右下角挪到左下角",
 			"settings.reset": "恢复默认",
@@ -314,7 +314,8 @@ window.__ModuleLoader__.load({
 			"settings.fuzzyHint":
 				"Both the in-conversation search and @ candidates match out of order and across words; exact hits come first",
 			"settings.composerHeight": "Drag to resize the composer",
-			"settings.composerHeightHint": "Handle on the composer's top edge, 80–500px, double-click to reset",
+			"settings.composerHeightHint":
+				"Handle on the composer's top edge, from two lines up to 500px; double-click the composer to collapse/expand",
 			"settings.actionsLeft": "Decision buttons on the left",
 			"settings.actionsLeftHint":
 				"Moves approval, question, and plan-review buttons from the bottom-right to the bottom-left",
@@ -1456,12 +1457,13 @@ window.__ModuleLoader__.load({
 				}
 			};
 
-			// 折叠态下拖动：下限跟着当前高度走，否则第一次移动就会被 80px 的最小值弹上去
+			// 拖动下限 = 两行的高度（和双击折叠后的高度一致），往下拖能拖到底
 			const dragFloorRef = React.useRef(COMPOSER_MIN_H);
 
 			const readStart = () => {
 				const collapsed = readNumber(COMPOSER_COLLAPSED_KEY);
-				dragFloorRef.current = collapsed !== null ? collapsed : COMPOSER_MIN_H;
+				dragFloorRef.current =
+					collapsed !== null ? collapsed : collapsedComposerHeight(ref.current);
 				return baseComposerHeight(ref.current);
 			};
 
@@ -1474,12 +1476,12 @@ window.__ModuleLoader__.load({
 			};
 
 			const dragCommit = (value) => {
-				// 几乎没动（还停在被折叠的高度）就保持折叠，避免松手时忽然弹到 80px
-				if (dragFloorRef.current < COMPOSER_MIN_H && value <= dragFloorRef.current) {
+				// 还停在折叠高度（几乎没动）→ 保持折叠，不要松手忽然变形
+				if (readNumber(COMPOSER_COLLAPSED_KEY) !== null && value <= dragFloorRef.current + 1) {
 					applyPin(dragFloorRef.current);
 					return dragFloorRef.current;
 				}
-				return commit(Math.max(value, COMPOSER_MIN_H));
+				return commit(value);
 			};
 
 			const drag = useVerticalDrag({

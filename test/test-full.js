@@ -642,7 +642,11 @@ async function runDomSuite() {
 	);
 	gripNow().dispatchEvent(new window.MouseEvent("pointerup", { bubbles: true, clientY: 290 }));
 	await tick(40);
-	check("release below the normal minimum settles at 80", pinOf() === "80px", pinOf());
+	check(
+		"release keeps the released height (can reach the two-line floor)",
+		Number.parseInt(pinOf(), 10) === floor + 10,
+		pinOf(),
+	);
 	check("collapsed flag cleared by the drag", window.localStorage.getItem("dsh.composer-resize:collapsed") === null);
 
 	// 折叠态几乎没动：松手保持折叠，不弹到 80
