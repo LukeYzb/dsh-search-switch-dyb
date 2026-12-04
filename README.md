@@ -1,4 +1,4 @@
-# dsh-conversation-toolkit-dyb
+﻿# dsh-conversation-toolkit-dyb
 
 > 名字后缀 `-dyb` = 大尾巴（山东话读 yǐ bā），作者所有插件统一的后缀。
 
@@ -8,13 +8,12 @@
 
 | 分支 | 用途 | 版本 |
 |---|---|---|
-| `main` | 产品 / 发布 / 设备文档，不放代码 | — |
-| `publish` | 发布分支：可发布内容（本分支） | 0.1.1 |
-| `mac` | macOS 设备工作分支（与 publish 同步） | 0.1.1 |
-| `snbc_win` | Windows 设备开发分支 | 0.1.0 |
+| `main` | **发布分支**：默认分支，发布包从这里打包 | 0.1.1 + 双击折叠等交互改动 |
+| `mac` | macOS 设备工作分支（与 main 同源的 0.1.1） | 0.1.1 |
+| `snbc_win` | Windows 设备开发分支 | 0.1.1 前的开发线 |
 
-- 发布包从 `publish` 的仓库根目录打包；
-- 文档改动先落 `main`，再同步到 `publish` / 设备分支；
+- 发布包从 `main` 的仓库根目录打包；
+- 设备分支功能成熟后合入 `main`，合入即视为可发布（`publish` 分支已废弃）；
 - macOS 新设备接入见 [NEW-DEVICE.md](./NEW-DEVICE.md)。
 
 ## 两条主打（市面没有同类）
@@ -67,13 +66,13 @@ dsh plugin --profile web add dsh-conversation-toolkit-dyb --registry https://reg
 本机/源码安装（发布分支以 `link:` 方式接入）：
 
 ```bash
-git clone --branch publish git@codehub.devcloud.cn-north-4.huaweicloud.com:b4473ce753cd4612a33af528532fd6c3/dsh-conversation-toolkit-dyb.git
+git clone --branch main git@codehub.devcloud.cn-north-4.huaweicloud.com:b4473ce753cd4612a33af528532fd6c3/dsh-conversation-toolkit-dyb.git
 cd dsh-conversation-toolkit-dyb
 dsh plugin --profile web add "$PWD" --registry https://registry.npmjs.org
 node scripts/dev-link.mjs        # 让宿主半边与测试解析 @deepseek-ai/schemastery
 ```
 
-macOS 设备开发把 `--branch publish` 换成 `--branch mac`，Windows 设备开发换成 `--branch snbc_win`。`dev-link.mjs` 只在本地 `link:` 安装或跑测试时需要；从 npm 安装会正常装依赖，不需要这一步。
+macOS 设备开发把 `--branch main` 换成 `--branch mac`，Windows 设备开发换成 `--branch snbc_win`。`dev-link.mjs` 只在本地 `link:` 安装或跑测试时需要；从 npm 安装会正常装依赖，不需要这一步。
 
 也可以在「设置 → 插件 → 添加插件」里选本目录，效果相同。装完刷新页面或重启 DSH 均可；rc.5 的 client-hmr 会把新启用的插件图推给已经打开的页面，但宿主半边（`index.js` 等）的改动仍需重启或重开插件（见「开发」）。完整设备清单见 [NEW-DEVICE.md](./NEW-DEVICE.md)。
 
@@ -101,7 +100,7 @@ macOS 设备开发把 `--branch publish` 换成 `--branch mac`，Windows 设备�
 
 ## 开发
 
-`publish` 与 `mac` 都是 `0.1.1`（mac 与 publish 同源）；`snbc_win` 是 `0.1.0` Windows 设备分支；`main` 只放文档。`0.1.1` 相对 0.1.0 增加 macOS 适配：快捷键提示按平台显示 `⌘F`、本地依赖链接脚本 `scripts/dev-link.mjs`、发布脚本 `scripts/publish.sh` 和设备文档 [NEW-DEVICE.md](./NEW-DEVICE.md)，四个功能本身不变。
+`main` 与 `mac` 都是 `0.1.1` 基线（mac 与 main 同源），`main` 上另有「双击折叠 / 三行最小高度」等交互改动；`snbc_win` 是 Windows 设备分支。`0.1.1` 相对 0.1.0 增加 macOS 适配：快捷键提示按平台显示 `⌘F`、本地依赖链接脚本 `scripts/dev-link.mjs`、发布脚本 `scripts/publish.sh` 和设备文档 [NEW-DEVICE.md](./NEW-DEVICE.md)，四个功能本身不变。
 
 首次开发准备与测试：
 
