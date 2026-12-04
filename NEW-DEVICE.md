@@ -87,7 +87,7 @@ dsh --profile web --dump-config | grep -i -A5 conversation-toolkit
 cd test
 env -u npm_config_allow_scripts npm install --no-audit --no-fund --registry https://registry.npmjs.org
 node test-toolkit.js   # 75 项
-node test-full.js     # 110 项
+node test-full.js     # 130 项
 ```
 
 两套都应以 `ALL CHECKS PASSED` 结束。
@@ -119,7 +119,7 @@ git commit -m "…"
 git push
 ```
 
-- 功能改动进设备分支；文档改动直接落 `main`，再同步到 `mac` / `snbc_win`；
+- 功能改动先进设备分支（`snbc_win`），`mac` 跟进验证，通过后合入 `main` 发布；文档改动直接落 `main`，再同步到设备分支；
 - 改完 `package.json` 版本要同步 `README.md` / `PUBLISH.md` 里的版本描述（当前 `0.1.1`）；
 - 发布用 `scripts/publish.sh`（macOS/Linux）或 `scripts/publish.ps1`（Windows），先跑 `--dry-run`。
 
