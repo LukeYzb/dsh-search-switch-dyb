@@ -1,9 +1,9 @@
-/**
+﻿/**
  * dsh-conversation-toolkit-dyb — 一个插件，四个可单独开关的对话界面修正。
  *
  * 1. 搜索当前会话：会话头部放大镜 / Ctrl+F（macOS ⌘F），左上角落出搜索面板（可拖高度）。
  * 2. 模糊匹配：搜索面板与 @ 会话候选共用；搜索里字与字之间最多隔 5 个字符。
- * 3. 拖动调整输入框高度：输入框上沿把手，最小三行、最大 500px；双击输入框折叠/展开。
+ * 3. 拖动调整输入框高度：输入框上沿把手，最小三行、最大 500px；双击横条折叠/展开。
  * 4. 确认按钮靠左：审批 / 提问 / 计划确认卡片的操作按钮从右下角挪到左下角。
  *
  * 设置：设置 → 通用 → 「dsh-conversation-toolkit-dyb」一行四个开关，存 localStorage
@@ -243,7 +243,7 @@ window.__ModuleLoader__.load({
 			"settings.fuzzy": "模糊匹配",
 			"settings.fuzzyHint": "会话内搜索与 @ 候选都支持乱序、多词匹配（精确命中优先）",
 			"settings.composerHeight": "拖动调整输入框高度",
-			"settings.composerHeightHint": "输入框上沿的把手，最小三行、最大 500px；双击输入框折叠/展开",
+			"settings.composerHeightHint": "输入框上沿的把手，最小三行、最大 500px；双击横条折叠/展开",
 			"settings.actionsLeft": "确认按钮靠左",
 			"settings.actionsLeftHint": "审批、提问、计划确认卡片的按钮从右下角挪到左下角",
 			"settings.reset": "恢复默认",
@@ -254,7 +254,7 @@ window.__ModuleLoader__.load({
 			next: "下一个匹配",
 			close: "关闭搜索",
 			results: "搜索结果",
-			resize: "拖动调整搜索面板高度，双击复位",
+			resize: "拖动调整搜索面板高度，双击横条折叠/展开",
 			"hint.idle": "输入关键词，搜索当前会话里已经加载的内容；折叠的内容会自动展开。",
 			empty: "没有找到匹配。更早的历史可能还没有加载进来。",
 			"paging.load": "加载更早的消息再搜",
@@ -268,7 +268,7 @@ window.__ModuleLoader__.load({
 			folded: "折叠中",
 			fuzzyTag: "近似",
 			truncated: "只显示前 {n} 处",
-			"grip.label": "拖动调整输入框高度，双击复位",
+			"grip.label": "拖动调整输入框高度，双击横条折叠/展开",
 			"grip.title": "拖动调整高度 · 双击折叠/展开",
 		};
 
@@ -280,7 +280,7 @@ window.__ModuleLoader__.load({
 			"settings.fuzzy": "模糊匹配",
 			"settings.fuzzyHint": "会话内搜索与 @ 候选都支持乱序、多词匹配（精确命中优先）",
 			"settings.composerHeight": "拖动调整输入框高度",
-			"settings.composerHeightHint": "输入框上沿的把手，最小三行、最大 500px；双击输入框折叠/展开",
+			"settings.composerHeightHint": "输入框上沿的把手，最小三行、最大 500px；双击横条折叠/展开",
 			"settings.actionsLeft": "确认按钮靠左",
 			"settings.actionsLeftHint": "审批、提问、计划确认卡片的按钮从右下角挪到左下角",
 			"settings.reset": "恢复默认",
@@ -291,7 +291,7 @@ window.__ModuleLoader__.load({
 			next: "下一个匹配",
 			close: "关闭搜索",
 			results: "搜索结果",
-			resize: "拖动调整搜索面板高度，双击复位",
+			resize: "拖动调整搜索面板高度，双击横条折叠/展开",
 			"hint.idle": "输入关键词，搜索当前会话里已经加载的内容；折叠的内容会自动展开。",
 			empty: "没有找到匹配。更早的历史可能还没有加载进来。",
 			"paging.load": "加载更早的消息再搜",
@@ -305,7 +305,7 @@ window.__ModuleLoader__.load({
 			folded: "折叠中",
 			fuzzyTag: "近似",
 			truncated: "只显示前 {n} 处",
-			"grip.label": "拖动调整输入框高度，双击复位",
+			"grip.label": "拖动调整输入框高度，双击横条折叠/展开",
 			"grip.title": "拖动调整高度 · 双击折叠/展开",
 		};
 
@@ -331,7 +331,7 @@ window.__ModuleLoader__.load({
 			next: "Next match",
 			close: "Close find",
 			results: "Find results",
-			resize: "Drag to resize the find panel; double-click to reset",
+			resize: "Drag to resize the find panel; double-click the bar to collapse/expand",
 			"hint.idle":
 				"Type to search what this conversation has loaded; folded content opens automatically.",
 			empty: "No matches. Older history may not be loaded yet.",
@@ -346,7 +346,7 @@ window.__ModuleLoader__.load({
 			folded: "Folded",
 			fuzzyTag: "Near",
 			truncated: "Showing the first {n}",
-			"grip.label": "Drag to resize the composer; double-click to reset",
+			"grip.label": "Drag to resize the composer; double-click the bar to collapse/expand",
 			"grip.title": "Drag to resize · double-click to collapse/expand",
 		};
 
@@ -1191,14 +1191,6 @@ window.__ModuleLoader__.load({
 					"aria-label": t("open"),
 					onKeyDown: onRootKeyDown,
 					onPointerDown: (event) => event.stopPropagation(),
-					// 双击面板（输入框、结果之外的空白、标题栏）折叠到最小高度，再双击还原
-					onDoubleClick: (event) => {
-						const target = event.target;
-						if (target !== null && target !== undefined && typeof target.closest === "function") {
-							if (target.closest("button, [role='button'], .ctk-sizegrip") !== null) return;
-						}
-						toggleCollapse();
-					},
 				},
 				h(
 					"div",
@@ -1921,22 +1913,8 @@ window.__ModuleLoader__.load({
 				};
 			}, "conversation-toolkit: feature styles");
 
-			// 双击输入框：折叠到两行 ↔ 还原。挂在 document 上，所有输入框共用；
-			// 按钮、菜单、卡片 chip 和上沿把手（自己处理双击）不参与。
-			ctx.effect(() => {
-				const onDoubleClick = (event) => {
-					if (!getSettings().composerHeight) return;
-					const target = event.target;
-					if (target === null || target === undefined || typeof target.closest !== "function") return;
-					if (target.closest("button, [role='button'], [role='menu'], [data-composer-chip]") !== null) return;
-					if (target.closest("." + GRIP_CLASS) !== null) return;
-					const seat = target.closest("[data-composer-seat]");
-					if (seat === null) return;
-					toggleComposerCollapse(seat);
-				};
-				document.addEventListener("dblclick", onDoubleClick);
-				return () => document.removeEventListener("dblclick", onDoubleClick);
-			}, "conversation-toolkit: double-click collapse");
+			// 折叠/还原只挂在输入框上沿的横条（把手）上，见 ComposerGrip 的 onToggle；
+			// 双击输入框正文不再触发，避免抢走"双击选词"。
 
 			ctx.effect(() => {
 				const onKeyDown = (event) => {

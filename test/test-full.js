@@ -512,26 +512,12 @@ async function runDomSuite() {
 		window.localStorage.getItem("dsh.conversation-toolkit:find-height"),
 	);
 
-	console.log("# I2. 搜索面板双击折叠 / 还原");
+	console.log("# I2. 搜索面板：双击横条折叠 / 还原（正文不触发）");
 	const panelBox = () => document.querySelector("body > .ctk-panel");
 	const panelHeight = () => Number.parseInt(panelBox().style.height, 10);
-	const dbl = (node) => node.dispatchEvent(new window.MouseEvent("dblclick", { bubbles: true }));
-	dbl(panelBox());
+	panelBox().dispatchEvent(new window.MouseEvent("dblclick", { bubbles: true }));
 	await tick(60);
-	check("panel double-click collapses to the minimum", panelHeight() === 140, String(panelHeight()));
-	check(
-		"panel collapsed flag stored",
-		window.localStorage.getItem("dsh.conversation-toolkit:find-collapsed") === "140",
-		window.localStorage.getItem("dsh.conversation-toolkit:find-collapsed"),
-	);
-	dbl(panelBox());
-	await tick(60);
-	check("panel double-click restores the previous height", panelHeight() === 320, String(panelHeight()));
-	check(
-		"panel collapsed flag cleared",
-		window.localStorage.getItem("dsh.conversation-toolkit:find-collapsed") === null,
-	);
-	// 把手双击同样切换
+	check("double-click on the panel body does not toggle", panelHeight() === 320, String(panelHeight()));
 	const panelGrip = panelBox().querySelector(".ctk-sizegrip");
 	const tapGrip = () => {
 		panelGrip.dispatchEvent(new window.MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, clientY: 200 }));
@@ -540,11 +526,20 @@ async function runDomSuite() {
 	tapGrip();
 	tapGrip();
 	await tick(60);
-	check("panel grip double-tap collapses", panelHeight() === 140, String(panelHeight()));
+	check("panel grip double-tap collapses to the minimum", panelHeight() === 140, String(panelHeight()));
+	check(
+		"panel collapsed flag stored",
+		window.localStorage.getItem("dsh.conversation-toolkit:find-collapsed") === "140",
+		window.localStorage.getItem("dsh.conversation-toolkit:find-collapsed"),
+	);
 	tapGrip();
 	tapGrip();
 	await tick(60);
-	check("panel grip double-tap expands", panelHeight() === 320, String(panelHeight()));
+	check("panel grip double-tap restores the previous height", panelHeight() === 320, String(panelHeight()));
+	check(
+		"panel collapsed flag cleared",
+		window.localStorage.getItem("dsh.conversation-toolkit:find-collapsed") === null,
+	);
 
 	console.log("# J. 输入框高度功能");
 	const composerGrip = gripHost.querySelector(".ctk-grip");
@@ -574,19 +569,33 @@ async function runDomSuite() {
 	await tick(80);
 	check("composer switch on restores grip", gripHost.querySelector(".ctk-grip") !== null);
 
-	console.log("# J2. 双击折叠 / 再双击还原");
+	console.log("# J2. 双击横条折叠 / 再双击还原（正文双击不触发）");
 	const gripNow = () => gripHost.querySelector(".ctk-grip");
 	const pinOf = () => document.documentElement.style.getPropertyValue("--dsh-composer-pin-h");
 	const composerScroll = document.querySelector("[data-input-scroll]");
 	const dblclick = (node) => node.dispatchEvent(new window.MouseEvent("dblclick", { bubbles: true }));
-
-	check("starts with no pin", pinOf() === "", pinOf());
+	const gripTap = () => {
+		gripNow().dispatchEvent(
+			new window.MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, clientY: 300 }),
+		);
+		gripNow().dispatchEvent(new window.MouseEvent("pointerup", { bubbles: true, clientY: 300 }));
+	};
+	const gripDoubleTap = () => {
+		gripTap();
+		gripTap();
+	};
 	const collapsedStored = () => window.localStorage.getItem("dsh.composer-resize:collapsed");
 	const collapsedPin = () => collapsedStored() + "px";
+
+	check("starts with no pin", pinOf() === "", pinOf());
 	dblclick(composerScroll);
 	await tick(60);
+	check("double-click in the composer body does not toggle", pinOf() === "", pinOf());
+
+	gripDoubleTap();
+	await tick(60);
 	check(
-		"double-click collapses to three lines",
+		"double-tap the grip collapses to three lines",
 		collapsedStored() !== null && pinOf() === collapsedPin() && Number.parseInt(pinOf(), 10) < 120,
 		pinOf() + " / stored=" + collapsedStored(),
 	);
@@ -595,9 +604,9 @@ async function runDomSuite() {
 		window.localStorage.getItem("dsh.composer-resize:expand") === "auto",
 		window.localStorage.getItem("dsh.composer-resize:expand"),
 	);
-	dblclick(composerScroll);
+	gripDoubleTap();
 	await tick(60);
-	check("second double-click restores auto", pinOf() === "", pinOf());
+	check("double-tap again restores auto", pinOf() === "", pinOf());
 	check("collapsed flag cleared", window.localStorage.getItem("dsh.composer-resize:collapsed") === null);
 
 	// 先钉一个高度，再折叠 / 还原，必须回到那个高度
@@ -609,36 +618,14 @@ async function runDomSuite() {
 	await tick(60);
 	const pinnedHeight = pinOf();
 	check("pinned before collapsing", /^\d+px$/.test(pinnedHeight), pinnedHeight);
-	dblclick(composerScroll);
+	gripDoubleTap();
 	await tick(60);
 	check("collapse overrides the pin", pinOf() === collapsedPin(), pinOf());
-	dblclick(composerScroll);
+	gripDoubleTap();
 	await tick(60);
 	check("restore returns the pinned height", pinOf() === pinnedHeight, pinOf());
 
-	// 上沿把手双击同样切换
-	gripNow().dispatchEvent(
-		new window.MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, clientY: 300 }),
-	);
-	gripNow().dispatchEvent(new window.MouseEvent("pointerup", { bubbles: true, clientY: 300 }));
-	gripNow().dispatchEvent(
-		new window.MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, clientY: 300 }),
-	);
-	gripNow().dispatchEvent(new window.MouseEvent("pointerup", { bubbles: true, clientY: 300 }));
-	await tick(60);
-	check("double-tap on the grip collapses", pinOf() === collapsedPin(), pinOf());
-	gripNow().dispatchEvent(
-		new window.MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, clientY: 300 }),
-	);
-	gripNow().dispatchEvent(new window.MouseEvent("pointerup", { bubbles: true, clientY: 300 }));
-	gripNow().dispatchEvent(
-		new window.MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, clientY: 300 }),
-	);
-	gripNow().dispatchEvent(new window.MouseEvent("pointerup", { bubbles: true, clientY: 300 }));
-	await tick(60);
-	check("double-tap again expands", pinOf() === pinnedHeight, pinOf());
-
-	// 按钮上的双击不应该折叠
+	// 按钮上的双击不触发（本来就不在横条上）
 	const fakeSend = document.createElement("button");
 	fakeSend.type = "button";
 	fakeSend.textContent = "发送";
@@ -650,7 +637,7 @@ async function runDomSuite() {
 	fakeSend.remove();
 
 	// 拖动之后折叠标记必须被清掉
-	dblclick(composerScroll);
+	gripDoubleTap();
 	await tick(40);
 	gripNow().dispatchEvent(
 		new window.MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, clientY: 300 }),
@@ -660,8 +647,8 @@ async function runDomSuite() {
 	await tick(40);
 	check("dragging clears the collapsed flag", window.localStorage.getItem("dsh.composer-resize:collapsed") === null);
 
-	// 折叠态往上拖：第一下不能先跳到 80px，要跟着指针走
-	dblclick(composerScroll);
+	// 折叠态往上拖：第一下不能先跳，要跟着指针走
+	gripDoubleTap();
 	await tick(60);
 	const floor = Number.parseInt(collapsedPin(), 10);
 	gripNow().dispatchEvent(
@@ -670,28 +657,25 @@ async function runDomSuite() {
 	gripNow().dispatchEvent(new window.MouseEvent("pointermove", { bubbles: true, clientY: 290 }));
 	await tick(40);
 	check(
-		"drag from collapsed tracks the pointer (no jump to 80)",
+		"drag from collapsed tracks the pointer (no jump)",
 		Number.parseInt(pinOf(), 10) === floor + 10,
 		pinOf() + " (floor=" + floor + ")",
 	);
 	gripNow().dispatchEvent(new window.MouseEvent("pointerup", { bubbles: true, clientY: 290 }));
 	await tick(40);
 	check(
-		"release keeps the released height (can reach the two-line floor)",
+		"release keeps the released height",
 		Number.parseInt(pinOf(), 10) === floor + 10,
 		pinOf(),
 	);
 	check("collapsed flag cleared by the drag", window.localStorage.getItem("dsh.composer-resize:collapsed") === null);
 
-	// 折叠态几乎没动：松手保持折叠，不弹到 80
-	dblclick(composerScroll);
+	// 折叠态单击横条：不切换
+	gripDoubleTap();
 	await tick(60);
-	gripNow().dispatchEvent(
-		new window.MouseEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, clientY: 300 }),
-	);
-	gripNow().dispatchEvent(new window.MouseEvent("pointerup", { bubbles: true, clientY: 300 }));
+	gripTap();
 	await tick(40);
-	check("tap on the grip keeps the collapsed height", pinOf() === collapsedPin(), pinOf());
+	check("single tap on the grip keeps the collapsed height", pinOf() === collapsedPin(), pinOf());
 
 	console.log("# K. 确认按钮靠左");
 	const actionsCss = document.querySelector('style[data-part="actions"]')?.textContent ?? "";
