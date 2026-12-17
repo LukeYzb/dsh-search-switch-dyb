@@ -1380,6 +1380,16 @@ async function runDomSuite() {
 		"pins: added section appears",
 		settingsHost.querySelector(".ctk-pins") !== null && settingsHost.textContent.includes("已添加的开关"),
 	);
+	{
+		const actions = settingsHost.querySelector(".ctk-actions");
+		const pinsBlock = settingsHost.querySelector(".ctk-pins");
+		check(
+			"pins: reset sits above the added switches",
+			actions !== null &&
+				pinsBlock !== null &&
+				(actions.compareDocumentPosition(pinsBlock) & window.Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+		);
+	}
 	const pinRow = settingsHost.querySelector(".ctk-pin");
 	check(
 		"pins: pinned row shows label + source",

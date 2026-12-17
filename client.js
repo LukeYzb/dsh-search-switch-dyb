@@ -2840,7 +2840,6 @@ window.__ModuleLoader__.load({
 					item("composerHeight", t("settings.composerHeight"), t("settings.composerHeightHint")),
 					item("actionsLeft", t("settings.actionsLeft"), t("settings.actionsLeftHint")),
 				),
-				pinnedBlock,
 				h(
 					"div",
 					{ className: "ctk-actions" },
@@ -2855,6 +2854,7 @@ window.__ModuleLoader__.load({
 						t("settings.reset"),
 					),
 				),
+				pinnedBlock,
 			);
 		}
 
