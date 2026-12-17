@@ -6,15 +6,15 @@
 
 ## 截图
 
-示意图（`assets/screenshots/`，中英各一套，3200×1800）：
+示意图（`assets/screenshots/`，中英各一套，3200×1800；README 里用绝对地址，npm 页面也能显示）：
 
-![功能总览](assets/screenshots/10-overview.zh.png)
+![功能总览](https://raw.githubusercontent.com/LukeYzb/dsh-search-switch-dyb/main/assets/screenshots/10-overview.zh.png)
 
 | 搜索：当前会话 / 全部会话（目录 / 内容 / 全部、大小写 / 整词 / 正则） | 设置分区 + 操控开关中心 |
 |---|---|
-| ![搜索](assets/screenshots/11-search.zh.png) | ![设置](assets/screenshots/12-settings.zh.png) |
+| ![搜索](https://raw.githubusercontent.com/LukeYzb/dsh-search-switch-dyb/main/assets/screenshots/11-search.zh.png) | ![设置](https://raw.githubusercontent.com/LukeYzb/dsh-search-switch-dyb/main/assets/screenshots/12-settings.zh.png) |
 
-English: [overview](assets/screenshots/10-overview.en.png) · [search](assets/screenshots/11-search.en.png) · [settings](assets/screenshots/12-settings.en.png)
+English: [overview](https://raw.githubusercontent.com/LukeYzb/dsh-search-switch-dyb/main/assets/screenshots/10-overview.en.png) · [search](https://raw.githubusercontent.com/LukeYzb/dsh-search-switch-dyb/main/assets/screenshots/11-search.en.png) · [settings](https://raw.githubusercontent.com/LukeYzb/dsh-search-switch-dyb/main/assets/screenshots/12-settings.en.png)
 
 ## 分支模型
 
