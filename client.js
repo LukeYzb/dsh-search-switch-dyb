@@ -1,4 +1,4 @@
-﻿/**
+/**
  * dsh-conversation-toolkit-dyb — 一个插件，四个可单独开关的对话界面修正。
  *
  * 1. 搜索当前会话：会话头部放大镜 / Ctrl+F（macOS ⌘F），左上角落出搜索面板（可拖高度）。
@@ -6,7 +6,7 @@
  * 3. 拖动调整输入框高度：输入框上沿把手，最小三行、最大 500px；双击横条折叠/展开。
  * 4. 确认按钮靠左：审批 / 提问 / 计划确认卡片的操作按钮从右下角挪到左下角。
  *
- * 设置：设置 → 独立分区「dsh-conversation-toolkit-dyb」（四个开关 + 恢复默认），存 localStorage
+ * 设置：设置 → 独立分区「搜索和布局」（四个开关 + 恢复默认），存 localStorage
  * （key: dsh.conversation-toolkit:v1），改完立即生效、无需刷新。
  *
  * 四个功能彼此独立：关掉哪个就卸掉哪个的 DOM / CSS，不碰宿主代码。
@@ -247,6 +247,7 @@ window.__ModuleLoader__.load({
 		// ============================================================
 		const FALLBACK = {
 			"settings.title": "dsh-conversation-toolkit-dyb",
+			"settings.nav": "搜索和布局",
 			"settings.description": "四个功能可以单独开关，改动立即生效。",
 			"settings.search": "搜索当前会话",
 			"settings.searchHint": "会话头部的放大镜按钮；Ctrl+F 搜本会话，Ctrl+Shift+F 搜全部会话",
@@ -296,6 +297,7 @@ window.__ModuleLoader__.load({
 
 		const ZH = {
 			"settings.title": "dsh-conversation-toolkit-dyb",
+			"settings.nav": "搜索和布局",
 			"settings.description": "四个功能可以单独开关，改动立即生效。",
 			"settings.search": "搜索当前会话",
 			"settings.searchHint": "会话头部的放大镜按钮；Ctrl+F 搜本会话，Ctrl+Shift+F 搜全部会话",
@@ -345,6 +347,7 @@ window.__ModuleLoader__.load({
 
 		const EN = {
 			"settings.title": "dsh-conversation-toolkit-dyb",
+			"settings.nav": "Search & Layout",
 			"settings.description": "Four switchable tweaks; changes apply immediately.",
 			"settings.search": "Find in this conversation",
 			"settings.searchHint": "The magnifier in the session header; Ctrl+F for this chat, Ctrl+Shift+F for all chats",
@@ -2203,7 +2206,7 @@ window.__ModuleLoader__.load({
 				h(
 					"div",
 					{ className: "ctk-head" },
-					h("div", { className: "ctk-title" }, t("settings.title")),
+					h("div", { className: "ctk-title" }, t("settings.nav")),
 					h("div", { className: "ctk-desc" }, t("settings.description")),
 				),
 				h(
@@ -2512,7 +2515,7 @@ window.__ModuleLoader__.load({
 						name: "settings.section",
 						id: "conversation-toolkit-dyb",
 						order: 46,
-						label: () => translate("settings.title"),
+						label: () => translate("settings.nav"),
 						locale: NS,
 						inject: () => ({}),
 					},

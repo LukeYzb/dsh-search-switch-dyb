@@ -352,6 +352,8 @@ async function runDomSuite() {
 
 	check("zh dictionary registered", Boolean(dictionaries.zh?.["settings.title"]));
 	check("en dictionary registered", Boolean(dictionaries.en?.["settings.title"]));
+	check("nav label zh", dictionaries.zh?.["settings.nav"] === "搜索和布局", dictionaries.zh?.["settings.nav"]);
+	check("nav label en", dictionaries.en?.["settings.nav"] === "Search & Layout", dictionaries.en?.["settings.nav"]);
 	check("header slot", Boolean(slots["conversation.session.header.utilities"]));
 	check("composer overlay slot", Boolean(slots["conversation.input.overlay"]));
 	check("settings section slot", Boolean(slots["settings.section"]));
@@ -378,7 +380,7 @@ async function runDomSuite() {
 	await tick(120);
 	const row = settingsHost.querySelector(".ctk-settings");
 	check("row rendered", row !== null);
-	check("row title", row.querySelector(".ctk-title").textContent === "dsh-conversation-toolkit-dyb");
+	check("row title", row.querySelector(".ctk-title").textContent === "搜索和布局");
 	const switches = () => Array.from(settingsHost.querySelectorAll('[role="switch"]'));
 	check("four switches", switches().length === 4, "count=" + switches().length);
 	check(

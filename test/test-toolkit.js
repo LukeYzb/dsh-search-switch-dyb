@@ -227,10 +227,12 @@ const primitives = {
 	check(
 		"settings section label resolves",
 		typeof slots["settings.section"].config.label === "function"
-			? slots["settings.section"].config.label() === "dsh-conversation-toolkit-dyb"
-			: slots["settings.section"].config.label === "dsh-conversation-toolkit-dyb",
+			? slots["settings.section"].config.label() === "搜索和布局"
+			: slots["settings.section"].config.label === "搜索和布局",
 		typeof slots["settings.section"].config.label === "function" ? slots["settings.section"].config.label() : slots["settings.section"].config.label,
 	);
+	check("section nav label zh", dictionaries.zh["settings.nav"] === "搜索和布局", dictionaries.zh["settings.nav"]);
+	check("section nav label en", dictionaries.en["settings.nav"] === "Search & Layout", dictionaries.en["settings.nav"]);
 	check("no longer a general-settings row", !slots["settings.general.item"]);
 	check(
 		"header slot id namespaced",
@@ -261,7 +263,7 @@ const primitives = {
 	await tick(80);
 	const row = settingsHost.querySelector(".ctk-settings");
 	check("row rendered", row !== null);
-	check("row title", row.querySelector(".ctk-title").textContent === "dsh-conversation-toolkit-dyb");
+	check("row title", row.querySelector(".ctk-title").textContent === "搜索和布局");
 	const switches = row.querySelectorAll('[role="switch"]');
 	check("four switches", switches.length === 4, "count=" + switches.length);
 	check(

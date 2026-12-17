@@ -1,4 +1,4 @@
-﻿# 发布手册 · dsh-conversation-toolkit-dyb
+# 发布手册 · dsh-conversation-toolkit-dyb
 
 面向：把这个包发到 npm，并让 DSH 生态的目录站/索引能搜到。
 
@@ -129,7 +129,7 @@ dsh plugin --profile web add dsh-conversation-toolkit-dyb --registry https://reg
 
 macOS / Linux 同一条命令（shell 里直接跑即可）。
 
-装完刷新页面：会话头部出现放大镜、设置里多一个独立分区「dsh-conversation-toolkit-dyb」（四个开关 + 恢复默认）。
+装完刷新页面：会话头部出现放大镜、设置里多一个独立分区「搜索和布局 / Search & Layout」（四个开关 + 恢复默认）。
 
 回滚：插件页把 bundle 取消勾选即可；彻底删掉用 `dsh plugin --profile web remove dsh-conversation-toolkit-dyb`。
 
