@@ -4,7 +4,7 @@
 
 > 本手册默认 Windows / PowerShell。macOS 设备的接入、测试与发布等价命令见 [NEW-DEVICE.md](./NEW-DEVICE.md)，脚本用 `scripts/publish.sh`。
 
-**当前发布状态（2026-12-17）**：**`dsh-search-switch-dyb@0.1.0` 已发布到 npm**（`registry.npmjs.org`，`latest`）；公开 GitHub 仓库 `https://github.com/LukeYzb/dsh-search-switch-dyb`（`dsh-plugin` topic 已加）；`0.1.0` 分支已合入 `main` 并保留（双击折叠、三行最小高度、搜索中状态、Ctrl+Shift+F 全局搜索、分批展示、搜索和布局设置与操控开关中心）；干净 Web profile 的 tarball 安装、`--dump-config`、宿主模块 import 与卸载均验证通过；macOS UI 已手动验收通过（DSH Desktop 0.15.0 / 核心 0.2.3-alpha.3）。**2026-12-17 追加**：搜索范围（会话目录 / 会话内容 / 会话全部）、区分大小写 / 整词 / 正则、最近搜索已完成并合入 `0.1.0` 与 `main`，版本升到 **`0.2.0`**（尚未发布 npm）；市场物料已更新（`assets/screenshots/` 0.2.0 新图、`assets/icon-256.png` 图标）。下一步：发 `0.2.0` → 仓库创建满 1 天后提 `awesome-dsh-plugin` 收录 PR（第 4 节）。
+**当前发布状态（2026-12-17）**：**`dsh-search-switch-dyb@0.2.0` 已发布到 npm**（`registry.npmjs.org`，`latest`；`0.1.0` 保留）；公开 GitHub 仓库 `https://github.com/LukeYzb/dsh-search-switch-dyb`（`dsh-plugin` topic 已加）；`main`、旧 `0.1.0` 与开发分支 `0.2.0` 同一提交；干净 Web profile 的 tarball 安装、`--dump-config`、宿主模块 import 与卸载均验证通过；macOS UI 已手动验收通过（DSH Desktop 0.15.0 / 核心 0.2.3-alpha.3）。0.2.0 新增：搜索范围（会话目录 / 会话内容 / 会话全部）、区分大小写 / 整词 / 正则、最近搜索、中英字典修复；市场物料已更新（`assets/screenshots/` 0.2.0 新图、`assets/icon-256.png` 图标）。**剩余**：仓库创建满 1 天后（2026-12-18 15:52 之后）提 `awesome-dsh-plugin` 收录 PR（第 4 节）。
 
 我一共核查了四件事（2026-11-20，Windows 本机）：
 
@@ -17,7 +17,7 @@
 
 ## 0. 代码仓库（已完成）
 
-仓库已建好：`https://github.com/LukeYzb/dsh-search-switch-dyb`（公开 GitHub 仓库；默认分支 `main` 是发布分支；`0.1.0` 是 win / mac 兼容代码分支，验证后合入 `main`）。`package.json` 的 `homepage` / `repository` / `bugs` 已指向它，`LICENSE` 署名是 `yuzhibin`。旧 CodeHub 仓库（`dsh-conversation-toolkit-dyb`）只作内部备份。
+仓库已建好：`https://github.com/LukeYzb/dsh-search-switch-dyb`（公开 GitHub 仓库；默认分支 `main` 是发布分支；`0.2.0` 是 win / mac 兼容代码分支，验证后合入 `main`；旧 `0.1.0` 分支保留）。`package.json` 的 `homepage` / `repository` / `bugs` 已指向它，`LICENSE` 署名是 `yuzhibin`。旧 CodeHub 仓库（`dsh-conversation-toolkit-dyb`）只作内部备份。
 
 发布包一律从 `main` 分支打包；设备分支功能成熟后合入 `main`，合入即视为可发布。
 
@@ -103,15 +103,15 @@ scripts/publish.sh
 
 GitHub 公开仓库：`https://github.com/LukeYzb/dsh-search-switch-dyb`。
 
-`main` 是默认分支兼发布分支；`0.1.0` 是 win / mac 兼容代码分支（见第 0 节）。**收录前提**：仓库公开、创建满 1 天、带 `dsh-plugin` topic、有 `dsh.bundle`（已满足；topic 在 GitHub 仓库 Settings → Topics 里加）。
+`main` 是默认分支兼发布分支；`0.2.0` 是 win / mac 兼容代码分支（见第 0 节）。**收录前提**：仓库公开、创建满 1 天、带 `dsh-plugin` topic、有 `dsh.bundle`（已满足；topic 在 GitHub 仓库 Settings → Topics 里加）。
 
 ```powershell
 git remote add github https://github.com/LukeYzb/dsh-search-switch-dyb.git
 git push github main
-git push github 0.1.0
+git push github 0.2.0
 ```
 
-`main` 供目录站 / npm 生态查看代码；`0.1.0` 可选镜像。`dsh-plugin` topic 必须加（生态雷达靠它扫）。
+`main` 供目录站 / npm 生态查看代码；`0.2.0` 可选镜像。`dsh-plugin` topic 必须加（生态雷达靠它扫）。
 
 ## 4. 怎么被搜到
 
@@ -147,7 +147,7 @@ macOS / Linux 同一条命令（shell 里直接跑即可）。
 
 ## 6. 版本与兼容
 
-- 版本策略：npm 最新已发 **`0.1.0`**；本次功能（搜索范围 / 匹配选项 / 最近搜索）已按「加功能 → `0.2.0`」升到 **`0.2.0`**，等发布（`main` 与 `0.1.0` 分支同一版本，`0.1.0` 分支合入后保留）；之后只修 bug → 补丁号，加功能 → 次版本号。
+- 版本策略：npm 最新已发 **`0.2.0`**（`0.1.0` 保留）；开发分支也叫 `0.2.0`，与 `main` 同一版本；之后只修 bug → 补丁号，加功能 → 次版本号。
 - `engines.dsh` 写的是 `>=0.2.2-rc.1 <0.3.0`：DSH 0.3 会有破坏性变更，到时候先在本机对着 0.3 跑一遍 `test/test-toolkit.js`、`test/test-full.js` 和真机，再放宽/收紧这个范围。
 - 依赖的宿主侧稳定面：`data-*` 属性、CSS 变量、四个 slot（`conversation.session.header.utilities` / `conversation.input.overlay` / `settings.section` / `settings.section.icon`）；操控开关中心另依赖 0.2.x 的 `configForms` 服务（读写其他插件的 Config）。宿主改 slot 名会直接让对应功能消失，但不会崩，属于可预期降级。
 

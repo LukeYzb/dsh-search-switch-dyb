@@ -21,10 +21,11 @@ English: [overview](https://raw.githubusercontent.com/LukeYzb/dsh-search-switch-
 | 分支 | 用途 | 版本 |
 |---|---|---|
 | `main` | **发布分支**：默认分支，发布包从这里打包（`0.2.0` 已合入） | 0.2.0 |
-| `0.1.0` | **win / mac 兼容代码分支**：两边拉取、开发和验证；合入 `main` 后保留 | 0.2.0 |
+| `0.2.0` | **win / mac 兼容代码分支**：两边拉取、开发和验证；合入 `main` 后保留 | 0.2.0 |
+| `0.1.0` | 旧开发分支（历史保留，不再更新） | 0.2.0 |
 
 - 发布包从 `main` 的仓库根目录打包；
-- 日常顺序：在 `0.1.0` 上开发 / mac 设备拉取验证 → 通过后合入 `main`（`0.1.0` 分支保留，继续作为开发/验证分支）；
+- 日常顺序：在 `0.2.0` 上开发 / mac 设备拉取验证 → 通过后合入 `main`（`0.2.0` 分支保留，继续作为开发/验证分支）；
 - `snbc_win`、`mac`、`publish` 分支已废弃并删除，不要再往它们推送；
 - macOS 新设备接入见 [NEW-DEVICE.md](./NEW-DEVICE.md)。
 
@@ -121,7 +122,7 @@ dsh plugin --profile web add "$PWD" --registry https://registry.npmjs.org
 node scripts/dev-link.mjs        # 让宿主半边与测试解析 @deepseek-ai/schemastery
 ```
 
-macOS 设备开发把 `--branch main` 换成 `--branch 0.1.0`（win / mac 兼容代码分支，两边都从这里拉取）；`snbc_win`、`mac` 分支已删除。`dev-link.mjs` 只在本地 `link:` 安装或跑测试时需要；从 npm 安装会正常装依赖，不需要这一步。
+macOS 设备开发把 `--branch main` 换成 `--branch 0.2.0`（win / mac 兼容代码分支，两边都从这里拉取）；`snbc_win`、`mac` 分支已删除。`dev-link.mjs` 只在本地 `link:` 安装或跑测试时需要；从 npm 安装会正常装依赖，不需要这一步。
 
 也可以在「设置 → 插件 → 添加插件」里选本目录，效果相同。装完刷新页面或重启 DSH 均可；rc.5 的 client-hmr 会把新启用的插件图推给已经打开的页面，但宿主半边（`index.js` 等）的改动仍需重启或重开插件（见「开发」）。完整设备清单见 [NEW-DEVICE.md](./NEW-DEVICE.md)。
 
@@ -150,7 +151,7 @@ macOS 设备开发把 `--branch main` 换成 `--branch 0.1.0`（win / mac 兼容
 
 ## 开发
 
-`main` 是发布分支，`0.1.0` 是 win / mac 兼容代码分支，两边同一版本 `0.2.0`（`0.1.0` 分支在合入后保留；npm 上最新是 `0.1.0`，`0.2.0` 尚未发布）。当前功能：双击折叠、三行最小高度、搜索中状态、Ctrl+Shift+F 全局搜索、分批展示、搜索范围与匹配选项（大小写 / 整词 / 正则）、最近搜索、搜索和布局设置与操控开关中心。macOS 适配见 [NEW-DEVICE.md](./NEW-DEVICE.md)：快捷键提示按平台显示 `⌘F`、`scripts/dev-link.mjs`、`scripts/publish.sh` 和设备文档。
+`main` 是发布分支，`0.2.0` 是 win / mac 兼容代码分支，两边同一版本 `0.2.0`（旧的 `0.1.0` 分支保留；npm 最新也是 `0.2.0`）。当前功能：双击折叠、三行最小高度、搜索中状态、Ctrl+Shift+F 全局搜索、分批展示、搜索范围与匹配选项（大小写 / 整词 / 正则）、最近搜索、搜索和布局设置与操控开关中心。macOS 适配见 [NEW-DEVICE.md](./NEW-DEVICE.md)：快捷键提示按平台显示 `⌘F`、`scripts/dev-link.mjs`、`scripts/publish.sh` 和设备文档。
 
 首次开发准备与测试：
 
