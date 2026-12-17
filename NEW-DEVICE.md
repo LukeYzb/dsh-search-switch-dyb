@@ -10,11 +10,11 @@
 | 系统 | macOS 15.6.1，arm64（Apple Silicon） |
 | Node | 24.19.0 |
 | DSH | 0.2.2-rc.5 |
-| 设备分支 | `mac`（插件版本 `0.1.1`） |
+| 代码分支 | `1.0.0`（win / mac 兼容分支） |
 | profile | `~/.dsh/profiles/web` |
 | 源码目录 | `~/Desktop/dsh-plugins/dsh-conversation-toolkit-dyb` |
 
-`main` 是发布分支（默认分支）；`mac` 与 `main` 同源，是 macOS 设备分支；`snbc_win` 是 Windows 设备分支。功能改动先进设备分支，成熟后合入 `main`。
+`main` 是发布分支（默认分支）；`1.0.0` 是 win / mac 兼容代码分支，两边都从这里拉取、开发和验证，通过后合入 `main`。`snbc_win`、`mac` 分支已删除。
 
 ## 1. 前置检查
 
@@ -51,12 +51,12 @@ Host codehub.devcloud.cn-north-4.huaweicloud.com
 ```bash
 mkdir -p ~/Desktop/dsh-plugins
 cd ~/Desktop/dsh-plugins
-# 普通安装 / 发布：main；macOS 开发：mac
-git clone --branch mac git@codehub.devcloud.cn-north-4.huaweicloud.com:b4473ce753cd4612a33af528532fd6c3/dsh-conversation-toolkit-dyb.git
+# 普通安装 / 发布：main；开发 / 验证：1.0.0（win、mac 通用）
+git clone --branch 1.0.0 git@codehub.devcloud.cn-north-4.huaweicloud.com:b4473ce753cd4612a33af528532fd6c3/dsh-conversation-toolkit-dyb.git
 cd dsh-conversation-toolkit-dyb
 ```
 
-普通安装用 `--branch main`，macOS 开发用 `--branch mac`，两者当前同源。
+普通安装 / 发布用 `--branch main`；开发和验证用 `--branch 1.0.0`（win、mac 兼容代码分支）。
 
 **克隆后不要移动/改名目录**：profile 里保存的是该目录的绝对 `link:` 路径，移动后插件会加载失败。
 
@@ -119,7 +119,7 @@ git commit -m "…"
 git push
 ```
 
-- 功能改动先进设备分支（`snbc_win`），`mac` 跟进验证，通过后合入 `main` 发布；文档改动直接落 `main`，再同步到设备分支；
+- 功能改动落在 `1.0.0`（win / mac 兼容分支），两边各自拉取验证，通过后合入 `main` 发布；文档改动直接落 `main`，再同步到 `1.0.0`；
 - 改完 `package.json` 版本要同步 `README.md` / `PUBLISH.md` 里的版本描述（当前 `0.1.1`）；
 - 发布用 `scripts/publish.sh`（macOS/Linux）或 `scripts/publish.ps1`（Windows），先跑 `--dry-run`。
 
