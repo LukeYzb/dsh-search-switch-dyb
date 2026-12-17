@@ -394,11 +394,24 @@ async function runDomSuite() {
 	let presence = 0;
 	let historyLoaded = 0;
 	let loadOlderGate = null;
+	let growingPages = 0;
+	let growingText = "";
 	const inputActions = {
 		async loadOlder() {
 			historyLoaded += 1;
 			if (loadOlderGate !== null) {
 				await loadOlderGate;
+				return;
+			}
+			if (growingPages > 0) {
+				growingPages -= 1;
+				const flow = document.querySelector("[data-chat-flow]");
+				const added = document.createElement("div");
+				added.setAttribute("data-chat-flow-key", "k-grow-" + historyLoaded);
+				added.setAttribute("data-chat-flow-kind", "message");
+				added.setAttribute("data-chat-turn", "0");
+				added.textContent = growingText;
+				flow.prepend(added);
 				return;
 			}
 			if (historyLoaded > 1) return;
@@ -937,6 +950,18 @@ async function runDomSuite() {
 	setInputValue(globalInput, "发布记录");
 	await tick(60);
 	check("searching row shows before the global request", globalPanel.querySelector(".ctk-searching") !== null);
+	const pendingRows = Array.from(globalPanel.querySelectorAll(".ctk-list > *"));
+	check(
+		"title matches show immediately while the host search is pending",
+		globalPanel.querySelectorAll(".ctk-row").length === 1 &&
+			globalPanel.querySelector(".ctk-row").textContent.includes("另一个会话"),
+		"rows=" + globalPanel.querySelectorAll(".ctk-row").length,
+	);
+	check(
+		"searching row is still the last row while waiting",
+		pendingRows.length > 0 && pendingRows[pendingRows.length - 1].classList.contains("ctk-searching"),
+		"last=" + (pendingRows.length > 0 ? pendingRows[pendingRows.length - 1].className : "none"),
+	);
 	await tick(320);
 	check(
 		"host search called once with the query",
@@ -1007,6 +1032,30 @@ async function runDomSuite() {
 	disabledPanel.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
 	await tick(40);
 	searchDisabled = false;
+
+	console.log("# U. 本地搜索：翻一页就出一批结果");
+	window.dispatchEvent(
+		new window.KeyboardEvent("keydown", { key: "f", ctrlKey: true, bubbles: true, cancelable: true }),
+	);
+	await tick(80);
+	const pagingPanel = document.querySelector("body > .ctk-panel");
+	const pagingInput = pagingPanel.querySelector(".ctk-input");
+	growingPages = 3;
+	growingText = "更早的一页里有 分批专用词 记录";
+	const loadsBefore = historyLoaded;
+	setInputValue(pagingInput, "分批专用词");
+	await tick(900);
+	const pagingRows = pagingPanel.querySelectorAll(".ctk-row");
+	check("first matching page renders without waiting for the rest", pagingRows.length === 1, "rows=" + pagingRows.length);
+	check(
+		"paging stopped after the page that matched",
+		historyLoaded === loadsBefore + 1,
+		"loads=" + (historyLoaded - loadsBefore),
+	);
+	check("searching row is gone once results are in", pagingPanel.querySelector(".ctk-searching") === null);
+	growingPages = 0;
+	pagingPanel.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+	await tick(40);
 
 	headerRoot.unmount();
 	gripRoot.unmount();

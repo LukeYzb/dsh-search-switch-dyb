@@ -281,6 +281,7 @@ window.__ModuleLoader__.load({
 			"global.disabled":
 				"这个 DSH 部署没有开启会话全文索引，目前只能按会话标题匹配。要搜消息内容，请在 profile 的 cordis.patch.yml 里把 session-query-sqlite 的 openAt 改成 first-search（见 README）。",
 			"global.titleNone": "没有标题匹配的会话。",
+			"global.titleTag": "标题匹配",
 			"role.user": "你",
 			"role.assistant": "助手",
 			"role.tool": "工具",
@@ -329,6 +330,7 @@ window.__ModuleLoader__.load({
 			"global.disabled":
 				"这个 DSH 部署没有开启会话全文索引，目前只能按会话标题匹配。要搜消息内容，请在 profile 的 cordis.patch.yml 里把 session-query-sqlite 的 openAt 改成 first-search（见 README）。",
 			"global.titleNone": "没有标题匹配的会话。",
+			"global.titleTag": "标题匹配",
 			"role.user": "你",
 			"role.assistant": "助手",
 			"role.tool": "工具",
@@ -381,6 +383,7 @@ window.__ModuleLoader__.load({
 			"global.disabled":
 				"This DSH deployment has the session full-text index disabled, so only chat titles can match. To search message content, set session-query-sqlite openAt to first-search in the profile's cordis.patch.yml (see README).",
 			"global.titleNone": "No chat titles match.",
+			"global.titleTag": "Title match",
 			"count.none": "No results",
 			"role.user": "You",
 			"role.assistant": "Assistant",
@@ -1027,7 +1030,6 @@ window.__ModuleLoader__.load({
 			const [globalError, setGlobalError] = React.useState("");
 			const [titleOnly, setTitleOnly] = React.useState(false);
 			const modeRef = React.useRef(mode);
-			const searchSeqRef = React.useRef(0);
 			const requestSeq = props.request !== undefined ? props.request.seq : 0;
 			const sessionsState = useSessionsSnapshot(props.sessionList);
 
@@ -1055,11 +1057,13 @@ window.__ModuleLoader__.load({
 
 			/**
 			 * 往更早的历史翻页（宿主的 inputActions.loadOlder），每翻一页等 DOM 长出来。
+			 * onPage 每翻出一页就调用一次；返回 true 表示已经拿到结果，提前停止翻页。
 			 * @param pages - 最多翻几页。
+			 * @param onPage - 每页之后的回调（可选）。
 			 * @returns 是否真的拉到了新内容。
 			 */
 			const pageHistory = React.useCallback(
-				async (pages) => {
+				async (pages, onPage) => {
 					const loadOlder = props.inputActions === undefined ? undefined : props.inputActions.loadOlder;
 					if (typeof loadOlder !== "function" || pagingRef.current) return false;
 					pagingRef.current = true;
@@ -1071,8 +1075,10 @@ window.__ModuleLoader__.load({
 							await loadOlder();
 							await new Promise((resolve) => window.setTimeout(resolve, 160));
 							const after = document.querySelectorAll("[data-chat-flow-key]").length;
-							pulled += Math.max(0, after - before);
+							const gained = Math.max(0, after - before);
+							pulled += gained;
 							if (after <= before) break;
+							if (typeof onPage === "function" && onPage(gained) === true) break;
 						}
 					} catch (error) {
 						/* 没有更多历史或宿主拒绝：当作翻到底 */
@@ -1093,7 +1099,6 @@ window.__ModuleLoader__.load({
 				(reset) => {
 					if (modeRef.current === "global") return;
 					const text = queryRef.current;
-					const seq = (searchSeqRef.current += 1);
 					if (text.trim() === "") {
 						applyResults([], 0);
 						clearHighlights();
@@ -1110,13 +1115,20 @@ window.__ModuleLoader__.load({
 						setBusy(false);
 						return;
 					}
-					// 一条都没搜到：自动往更早的历史翻 3 页再试一次（同一个查询只自动翻一次）
+					// 一条都没搜到：自动往更早的历史翻页，每翻一页就重扫一遍、找到就立刻显示
 					if (reset && found.length === 0 && autoPagedRef.current !== text) {
 						autoPagedRef.current = text;
-						pageHistory(3).then((pulled) => {
-							if (seq !== searchSeqRef.current) return;
-							if (pulled) search(true);
-							else setBusy(false);
+						pageHistory(3, (gained) => {
+							if (gained <= 0) return false;
+							if (queryRef.current !== text) return true;
+							const more = searchConversation(text, getSettings().fuzzy);
+							if (more.length === 0) return false;
+							// 分批展示：这一页找到的就先摆出来，不等剩下两页
+							applyResults(more, 0);
+							revealAndScroll(more[0].anchor);
+							return true;
+						}).then(() => {
+							if (modeRef.current !== "global" && queryRef.current === text) setBusy(false);
 						});
 						return;
 					}
@@ -1185,7 +1197,6 @@ window.__ModuleLoader__.load({
 			React.useEffect(() => {
 				queryRef.current = query;
 				if (mode === "global") return undefined;
-				searchSeqRef.current += 1;
 				setBusy(query.trim() !== "");
 				const timer = window.setTimeout(() => search(true), 140);
 				return () => window.clearTimeout(timer);
@@ -1200,14 +1211,14 @@ window.__ModuleLoader__.load({
 			// 全局搜索：一次搜所有会话（宿主 sessions.search），防抖 + 可取消
 			React.useEffect(() => {
 				if (mode !== "global") return undefined;
-				searchSeqRef.current += 1;
 				applyResults([], 0);
 				clearHighlights();
 				const text = query.trim();
 				setGlobalError("");
+				// 新查询先清掉上一次的内容结果；标题匹配会立刻显示出来（见 body）
+				setGlobalRows([]);
+				setGlobalMore(false);
 				if (text === "") {
-					setGlobalRows([]);
-					setGlobalMore(false);
 					setTitleOnly(false);
 					setBusy(false);
 					return undefined;
@@ -1268,9 +1279,9 @@ window.__ModuleLoader__.load({
 				};
 			}, [mode, query, props.searchSessions, applyResults, setBusy, t]);
 
-			// 全文索引被关时，用会话列表的标题 / 路径做本地匹配（搜索仍然有结果可用）
+			// 本地标题 / 路径匹配：全局模式下一输入就立刻能显示，不用等宿主索引回来
 			const titleMatches = React.useMemo(() => {
-				if (titleOnly === false) return [];
+				if (mode !== "global") return [];
 				const text = query.trim().toLowerCase();
 				if (text === "") return [];
 				const tokens = text.split(/\s+/).filter(Boolean);
@@ -1298,7 +1309,7 @@ window.__ModuleLoader__.load({
 				}
 				out.sort((left, right) => right.updatedAt - left.updatedAt);
 				return out.slice(0, 50);
-			}, [titleOnly, query, sessionsState]);
+			}, [mode, query, sessionsState]);
 
 			// 模糊匹配开关变了就重算（开关在设置页，面板可能开着）
 			React.useEffect(() => {
@@ -1403,6 +1414,34 @@ window.__ModuleLoader__.load({
 				props.onClose();
 			};
 
+			// 全局模式：内容命中（宿主）在前，其余标题 / 路径命中在后
+			const titleRowNode = (item, withTag) =>
+				h(
+					"button",
+					{
+						type: "button",
+						key: "title-" + String(item.sessionId),
+						className: "ctk-row",
+						role: "option",
+						onClick: () => openGlobalResult(item),
+					},
+					h(
+						"span",
+						{ className: "ctk-meta" },
+						h(
+							"span",
+							{ className: "ctk-tag tone-session", key: "session" },
+							sessionTitleOf(sessionsState, item.sessionId),
+						),
+						withTag ? h("span", { className: "ctk-tag", key: "kind" }, t("global.titleTag")) : null,
+					),
+					item.cwd !== ""
+						? h("span", { className: "ctk-snippet" }, ...markQuery(item.cwd, query))
+						: null,
+				);
+			const hostIds = new Set(globalRows.map((item) => String(item.sessionId)));
+			const titleExtras = titleMatches.filter((item) => !hostIds.has(String(item.sessionId)));
+
 			let body;
 			if (mode === "global") {
 				if (query.trim() === "") {
@@ -1420,37 +1459,10 @@ window.__ModuleLoader__.load({
 						];
 					} else {
 						body = [notice];
-						for (const item of titleMatches) {
-							body.push(
-								h(
-									"button",
-									{
-										type: "button",
-										key: "title-" + String(item.sessionId),
-										className: "ctk-row",
-										role: "option",
-										onClick: () => openGlobalResult(item),
-									},
-									h(
-										"span",
-										{ className: "ctk-meta" },
-										h(
-											"span",
-											{ className: "ctk-tag tone-session", key: "session" },
-											sessionTitleOf(sessionsState, item.sessionId),
-										),
-									),
-									item.cwd !== ""
-										? h("span", { className: "ctk-snippet" }, ...markQuery(item.cwd, query))
-										: null,
-								),
-							);
-						}
+						for (const item of titleMatches) body.push(titleRowNode(item, false));
 					}
 				} else if (globalError !== "") {
 					body = [h("div", { className: "ctk-hint", key: "global-error" }, globalError)];
-				} else if (globalRows.length === 0) {
-					body = searching ? [] : [h("div", { className: "ctk-hint", key: "global-empty" }, t("global.empty"))];
 				} else {
 					body = globalRows.map((item, index) =>
 						h(
@@ -1474,6 +1486,13 @@ window.__ModuleLoader__.load({
 							h("span", { className: "ctk-snippet" }, ...markQuery(item.snippet, query)),
 						),
 					);
+					// 标题命中是本地算的，输入后立刻能看到；宿主结果回来后再补在后面
+					for (const item of titleExtras) body.push(titleRowNode(item, true));
+					if (body.length === 0) {
+						body = searching
+							? []
+							: [h("div", { className: "ctk-hint", key: "global-empty" }, t("global.empty"))];
+					}
 				}
 			} else if (query.trim() === "") {
 				body = h("div", { className: "ctk-hint" }, t("hint.idle"));
@@ -1519,7 +1538,7 @@ window.__ModuleLoader__.load({
 			let countText = "";
 			if (query.trim() !== "") {
 				if (mode === "global") {
-					const count = titleOnly ? titleMatches.length : globalRows.length;
+					const count = titleOnly ? titleMatches.length : globalRows.length + titleExtras.length;
 					countText =
 						count === 0
 							? searching
@@ -1659,8 +1678,14 @@ window.__ModuleLoader__.load({
 											type: "button",
 											className: "ctk-more",
 											onClick: () => {
-												pageHistory(5).then((pulled) => {
-													if (pulled) search(true);
+												const text = queryRef.current;
+												pageHistory(5, () => {
+													if (queryRef.current !== text) return true;
+													const more = searchConversation(text, getSettings().fuzzy);
+													if (more.length === 0) return false;
+													applyResults(more, 0);
+													revealAndScroll(more[0].anchor);
+													return true;
 												});
 											},
 										},
