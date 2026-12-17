@@ -86,8 +86,8 @@ dsh --profile web --dump-config | grep -i -A5 conversation-toolkit
 ```bash
 cd test
 env -u npm_config_allow_scripts npm install --no-audit --no-fund --registry https://registry.npmjs.org
-node test-toolkit.js   # 75 项
-node test-full.js     # 156 项
+node test-toolkit.js   # 81 项
+node test-full.js     # 216 项
 ```
 
 两套都应以 `ALL CHECKS PASSED` 结束。
