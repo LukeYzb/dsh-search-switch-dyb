@@ -392,6 +392,11 @@ window.__ModuleLoader__.load({
 			}
 		}
 
+		/** 展示用命名空间：去掉宿主 loader 的 `include:` 前缀（写回时仍用原始 ns）。 */
+		function shortNamespace(ns) {
+			return ns.startsWith("include:") ? ns.slice("include:".length) : ns;
+		}
+
 		/**
 		 * 列出所有插件 Config 里的顶层 boolean 开关（按 label 排序）。
 		 * @returns {Array<{ns: string, key: string, label: string, volatile: boolean}>}
@@ -2440,7 +2445,7 @@ window.__ModuleLoader__.load({
 					? snapshot.value[field]
 					: undefined;
 			const ready = snapshot !== null && snapshot !== undefined && snapshot.status === "ready";
-			let hint = fill(t("pins.source"), { ns });
+			let hint = fill(t("pins.source"), { ns: shortNamespace(ns) });
 			if (volatile === false) hint += " · " + t("pins.needReload");
 			if (!ready) hint += " · " + t("pins.unavailable");
 			return h(
@@ -2655,7 +2660,7 @@ window.__ModuleLoader__.load({
 						className: "ctk-pick",
 						key: entry.ns + "\u0000" + entry.key,
 						disabled: isPinned,
-						title: entry.ns + "." + entry.key,
+						title: shortNamespace(entry.ns) + "." + entry.key,
 						onClick: () => pinSwitch(entry.ns, entry.key),
 					},
 					h("span", { className: "ctk-pickPlus", "aria-hidden": "true" }, isPinned ? "✓" : "+"),
@@ -2663,7 +2668,7 @@ window.__ModuleLoader__.load({
 						"span",
 						{ className: "ctk-pickText" },
 						h("span", { className: "ctk-pickLabel" }, entry.label),
-						h("span", { className: "ctk-pickSrc" }, entry.ns + "." + entry.key),
+						h("span", { className: "ctk-pickSrc" }, shortNamespace(entry.ns) + "." + entry.key),
 						why !== "" ? h("span", { className: "ctk-pickWhy" }, why) : null,
 					),
 					tag !== "" ? h("span", { className: "ctk-pickTag" }, tag) : null,
@@ -2795,7 +2800,7 @@ window.__ModuleLoader__.load({
 									t,
 									ns: entry.ns,
 									field: entry.key,
-									label: known !== undefined ? known.label : entry.ns + "." + entry.key,
+									label: known !== undefined ? known.label : shortNamespace(entry.ns) + "." + entry.key,
 									volatile: known !== undefined ? known.volatile : undefined,
 								});
 							}),
