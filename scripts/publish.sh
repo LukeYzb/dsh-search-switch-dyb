@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Publish dsh-conversation-toolkit-dyb to npm (macOS / Linux counterpart of
+# Publish dsh-search-switch-dyb to npm (macOS / Linux counterpart of
 # scripts/publish.ps1).
 #
 # Usage: scripts/publish.sh [--registry URL] [--dry-run] [--skip-git-check]

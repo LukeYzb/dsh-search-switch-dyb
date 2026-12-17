@@ -1,4 +1,4 @@
-# dsh-conversation-toolkit-dyb
+# dsh-search-switch-dyb
 
 > 名字后缀 `-dyb` = 大尾巴（山东话读 yǐ bā），作者所有插件统一的后缀。
 
@@ -93,14 +93,14 @@
 发布版（npm）：
 
 ```bash
-dsh plugin --profile web add dsh-conversation-toolkit-dyb --registry https://registry.npmjs.org
+dsh plugin --profile web add dsh-search-switch-dyb --registry https://registry.npmjs.org
 ```
 
 本机/源码安装（发布分支以 `link:` 方式接入）：
 
 ```bash
-git clone --branch main git@codehub.devcloud.cn-north-4.huaweicloud.com:b4473ce753cd4612a33af528532fd6c3/dsh-conversation-toolkit-dyb.git
-cd dsh-conversation-toolkit-dyb
+git clone --branch main git@codehub.devcloud.cn-north-4.huaweicloud.com:b4473ce753cd4612a33af528532fd6c3/dsh-search-switch-dyb.git
+cd dsh-search-switch-dyb
 dsh plugin --profile web add "$PWD" --registry https://registry.npmjs.org
 node scripts/dev-link.mjs        # 让宿主半边与测试解析 @deepseek-ai/schemastery
 ```

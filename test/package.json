@@ -1,8 +1,8 @@
 {
-  "name": "dsh-conversation-toolkit-dyb-test",
+  "name": "dsh-search-switch-dyb-test",
   "private": true,
   "version": "0.0.0",
-  "description": "jsdom test harness for dsh-conversation-toolkit-dyb",
+  "description": "jsdom test harness for dsh-search-switch-dyb",
   "scripts": {
     "test": "node test-toolkit.js && node test-full.js"
   },

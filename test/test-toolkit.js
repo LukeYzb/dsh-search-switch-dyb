@@ -1,5 +1,5 @@
 /**
- * jsdom 测试：dsh-conversation-toolkit-dyb —— 一个包、四个开关、四个功能。
+ * jsdom 测试：dsh-search-switch-dyb —— 一个包、四个开关、四个功能。
  * 覆盖：模块形状 / 三个槽位注册 / 四个样式片段 / 设置行四个开关 /
  * 开关对功能的影响（样式段装卸、把手消失、放大镜消失、Ctrl+F 让给浏览器）/
  * 搜索命中与噪声过滤 / 折叠展开 / 面板高度拖动与记忆。
@@ -141,7 +141,7 @@ const primitives = {
 	// client.js 是 ESM（包里 type: module），用动态 import 载入
 	await import(require("node:url").pathToFileURL(path.resolve(__dirname, "..", "client.js")).href);
 	check("loader.load called", captured !== null);
-	check("registration id", captured && captured.id === "dsh-conversation-toolkit-dyb", captured && captured.id);
+	check("registration id", captured && captured.id === "dsh-search-switch-dyb", captured && captured.id);
 
 	const pluginModule = captured.factory((specifier) => {
 		if (specifier === "react") return React;
@@ -156,7 +156,7 @@ const primitives = {
 	const slots = {};
 	// 假宿主 `@` 源：只有 name 子串匹配（模拟 listCandidates 的 includes）
 	const hostSessions = [
-		{ name: "dsh-conversation-toolkit-dyb 发布讨论", section: "会话", icon: "session", value: "s1" },
+		{ name: "dsh-search-switch-dyb 发布讨论", section: "会话", icon: "session", value: "s1" },
 		{ name: "会话内查找插件", section: "会话", icon: "session", value: "s2" },
 		{ name: "输入框高度调整", section: "会话", icon: "session", value: "s3" },
 	];
@@ -221,7 +221,7 @@ const primitives = {
 	check("settings section icon registered", Boolean(slots["settings.section.icon"]));
 	check(
 		"settings section id",
-		slots["settings.section"] !== undefined && slots["settings.section"].config.id === "conversation-toolkit-dyb",
+		slots["settings.section"] !== undefined && slots["settings.section"].config.id === "search-switch-dyb",
 		slots["settings.section"] && slots["settings.section"].config.id,
 	);
 	check(
@@ -236,10 +236,10 @@ const primitives = {
 	check("no longer a general-settings row", !slots["settings.general.item"]);
 	check(
 		"header slot id namespaced",
-		slots["conversation.session.header.utilities"].config.id === "conversation-toolkit-dyb.find",
+		slots["conversation.session.header.utilities"].config.id === "search-switch-dyb.find",
 	);
 	const parts = () =>
-		Array.from(document.querySelectorAll('style[data-plugin="dsh-conversation-toolkit-dyb"]')).map(
+		Array.from(document.querySelectorAll('style[data-plugin="dsh-search-switch-dyb"]')).map(
 			(tag) => tag.dataset.part,
 		);
 	check("four style parts installed", parts().length === 4, parts().join(","));
@@ -347,7 +347,7 @@ const primitives = {
 		"composer text excluded",
 		Array.from(rows).every((r) => !r.textContent.includes("不要搜到这里")),
 	);
-	check("highlights painted", highlightStore.has("dsh-conversation-toolkit-dyb"));
+	check("highlights painted", highlightStore.has("dsh-search-switch-dyb"));
 	input.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
 	await tick(60);
 	check("next match", panel.querySelector(".ctk-count").textContent === "2/4");
@@ -477,10 +477,10 @@ const primitives = {
 		return rows.map((row) => row.value);
 	};
 	check("reference source wrapped", referenceSource.candidates.__ctkFuzzy === true);
-	let got = await ask("convtk");
+	let got = await ask("swtch");
 	check("fuzzy finds session by subsequence", got.includes("s1"), got.join(","));
 	const rawFuzzy = await referenceSource.candidates({ sessionId: "s" }, {
-		query: "convtk",
+		query: "swtch",
 		quoted: false,
 		drilled: false,
 		position: "inline",
@@ -507,12 +507,12 @@ const primitives = {
 		"fuzzy switch persisted off",
 		JSON.parse(window.localStorage.getItem("dsh.conversation-toolkit:v1")).fuzzy === false,
 	);
-	got = await ask("convtk");
+	got = await ask("swtch");
 	check("switch off returns host result only", !got.includes("s1"), got.join(","));
 
 	switchOf(1).dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
 	await tick(60);
-	got = await ask("convtk");
+	got = await ask("swtch");
 	check("switch back on restores fuzzy", got.includes("s1"), got.join(","));
 
 	console.log("# reset to defaults");

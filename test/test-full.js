@@ -1,5 +1,5 @@
 /**
- * 全面测试：dsh-conversation-toolkit-dyb
+ * 全面测试：dsh-search-switch-dyb
  *
  * 覆盖：包元数据 / 模块注册 / 三个槽位 / 四个开关与恢复默认 / 宿主配置读写与旧键迁移 /
  * 搜索（精确、多词、5 字间隔边界、节点级结果、噪声过滤、高亮数量）/ 历史翻页 /
@@ -51,8 +51,8 @@ check("files whitelist excludes docs", !pkg.files.includes("PUBLISH.md") && !pkg
 
 const patchText = fs.readFileSync(path.join(pluginDir, "cordis.patch.yml"), "utf8");
 check("patch inserts entry", /-\s*insert:/.test(patchText));
-check("patch entry id", patchText.includes("id: conversation-toolkit-dyb"));
-check("patch entry module", patchText.includes("name: dsh-conversation-toolkit-dyb"));
+check("patch entry id", patchText.includes("id: search-switch-dyb"));
+check("patch entry module", patchText.includes("name: dsh-search-switch-dyb"));
 
 for (const locale of ["zh", "en"]) {
 	const dict = JSON.parse(fs.readFileSync(path.join(pluginDir, "locale", `${locale}.json`), "utf8"));
@@ -266,7 +266,7 @@ async function runDomSuite() {
 	};
 	const describeNamespaces = [
 		{
-			ns: "conversation-toolkit-dyb",
+			ns: "search-switch-dyb",
 			schema: { uid: 0, refs: { 0: { type: "object", meta: { default: {} }, dict: {} } } },
 			value: { ...hostValue },
 		},
@@ -284,7 +284,7 @@ async function runDomSuite() {
 	};
 	const configForms = {
 		get(entryId) {
-			if (entryId === "conversation-toolkit-dyb") return configForm;
+			if (entryId === "search-switch-dyb") return configForm;
 			if (entryId === "dsh-connect") return connectForm;
 			return undefined;
 		},
@@ -293,7 +293,7 @@ async function runDomSuite() {
 
 	// 假 @ 源
 	const hostSessions = [
-		{ name: "dsh-conversation-toolkit-dyb 发布讨论", section: "会话", icon: "session", value: "s1", description: "3 天前" },
+		{ name: "dsh-search-switch-dyb 发布讨论", section: "会话", icon: "session", value: "s1", description: "3 天前" },
 		{ name: "会话内查找插件", section: "会话", icon: "session", value: "s2", description: "1 小时前" },
 		{ name: "输入框高度调整", section: "会话", icon: "session", value: "s3", description: "昨天" },
 	];
@@ -428,11 +428,11 @@ async function runDomSuite() {
 	check("settings row no longer in general", !slots["settings.general.item"]);
 	check(
 		"header entry id namespaced",
-		slots["conversation.session.header.utilities"].config.id === "conversation-toolkit-dyb.find",
+		slots["conversation.session.header.utilities"].config.id === "search-switch-dyb.find",
 		slots["conversation.session.header.utilities"].config.id,
 	);
 	const parts = () =>
-		Array.from(document.querySelectorAll('style[data-plugin="dsh-conversation-toolkit-dyb"]')).map(
+		Array.from(document.querySelectorAll('style[data-plugin="dsh-search-switch-dyb"]')).map(
 			(tag) => tag.dataset.part,
 		);
 	check("four style parts", parts().length === 4, parts().join(","));
@@ -561,14 +561,14 @@ async function runDomSuite() {
 	check("near row tagged", Array.from(rows()).some((row) => row.textContent.includes("近似")));
 	check("far-gap node (k5) excluded", !Array.from(rows()).some((row) => row.textContent.includes("这一个字")));
 	check("gap=6 node (k7) excluded", !Array.from(rows()).some((row) => row.textContent.includes("123456")));
-	const allHighlight = highlights.get("dsh-conversation-toolkit-dyb");
+	const allHighlight = highlights.get("dsh-search-switch-dyb");
 	check(
 		// k8 的两次出现首尾相接，会被并成一段，所以是 3 + 1 + 1 = 5
 		"highlight ranges cover every occurrence",
 		allHighlight !== undefined && allHighlight.ranges.length === 5,
 		allHighlight && allHighlight.ranges.length,
 	);
-	check("current highlight set", highlights.get("dsh-conversation-toolkit-dyb-current") !== undefined);
+	check("current highlight set", highlights.get("dsh-search-switch-dyb-current") !== undefined);
 
 	console.log("# F. 搜索：5 字间隔边界与多词");
 	type("输高");
@@ -831,7 +831,7 @@ async function runDomSuite() {
 		return list;
 	};
 	check("reference source wrapped", referenceSource.candidates.__ctkFuzzy === true);
-	let caught = await ask("convtk");
+	let caught = await ask("swtch");
 	check("subsequence hits session", caught.some((row) => row.value === "s1"), caught.map((row) => row.value).join(","));
 	check("file rows survive", caught.some((row) => row.value === "f1"));
 	check("unrelated session excluded", !caught.some((row) => row.value === "s2"));
@@ -850,11 +850,11 @@ async function runDomSuite() {
 	check("dedupe across calls", caught.length === before);
 	switches()[1].dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
 	await tick(80);
-	caught = await ask("convtk");
+	caught = await ask("swtch");
 	check("switch off returns host-only rows", !caught.some((row) => row.value === "s1"), caught.map((row) => row.value).join(","));
 	switches()[1].dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
 	await tick(80);
-	caught = await ask("convtk");
+	caught = await ask("swtch");
 	check("switch on restores fuzzy", caught.some((row) => row.value === "s1"));
 
 	console.log("# M. 宿主配置写入");

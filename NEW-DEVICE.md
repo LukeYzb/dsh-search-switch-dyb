@@ -1,7 +1,7 @@
 # macOS 设备接入清单
 
 > 面向新 macOS 设备（或重装系统后）接续开发。Windows 设备的日常流程见 [PUBLISH.md](./PUBLISH.md)。
-> 仓库：`git@codehub.devcloud.cn-north-4.huaweicloud.com:b4473ce753cd4612a33af528532fd6c3/dsh-conversation-toolkit-dyb.git`
+> 仓库：`git@codehub.devcloud.cn-north-4.huaweicloud.com:b4473ce753cd4612a33af528532fd6c3/dsh-search-switch-dyb.git`
 
 ## 0. 本机基线
 
@@ -12,7 +12,7 @@
 | DSH | 0.2.2-rc.5 |
 | 代码分支 | `0.1.0`（win / mac 兼容分支） |
 | profile | `~/.dsh/profiles/web` |
-| 源码目录 | `~/Desktop/dsh-plugins/dsh-conversation-toolkit-dyb` |
+| 源码目录 | `~/Desktop/dsh-plugins/dsh-search-switch-dyb` |
 
 `main` 是发布分支（默认分支）；`0.1.0` 是 win / mac 兼容代码分支，两边都从这里拉取、开发和验证，通过后合入 `main`。`snbc_win`、`mac` 分支已删除。
 
@@ -28,7 +28,7 @@
 ## 2. SSH 密钥（每台设备自己生成，不拷私钥）
 
 ```bash
-ssh-keygen -t ed25519 -C "dsh-conversation-toolkit-dyb@mac" -f ~/.ssh/id_ed25519_codearts
+ssh-keygen -t ed25519 -C "dsh-search-switch-dyb@mac" -f ~/.ssh/id_ed25519_codearts
 cat ~/.ssh/id_ed25519_codearts.pub
 ```
 
@@ -52,8 +52,8 @@ Host codehub.devcloud.cn-north-4.huaweicloud.com
 mkdir -p ~/Desktop/dsh-plugins
 cd ~/Desktop/dsh-plugins
 # 普通安装 / 发布：main；开发 / 验证：0.1.0（win、mac 通用）
-git clone --branch 0.1.0 git@codehub.devcloud.cn-north-4.huaweicloud.com:b4473ce753cd4612a33af528532fd6c3/dsh-conversation-toolkit-dyb.git
-cd dsh-conversation-toolkit-dyb
+git clone --branch 0.1.0 git@codehub.devcloud.cn-north-4.huaweicloud.com:b4473ce753cd4612a33af528532fd6c3/dsh-search-switch-dyb.git
+cd dsh-search-switch-dyb
 ```
 
 普通安装 / 发布用 `--branch main`；开发和验证用 `--branch 0.1.0`（win、mac 兼容代码分支）。
@@ -76,10 +76,10 @@ node scripts/dev-link.mjs
 确认宿主组合出插件：
 
 ```bash
-dsh --profile web --dump-config | grep -i -A5 conversation-toolkit
+dsh --profile web --dump-config | grep -i -A5 search-switch
 ```
 
-看到 `conversation-toolkit-dyb` 一行即可。`package.json` 里的 `engines.dsh` 与本地版本不匹配时，宿主会拒绝启用。
+看到 `search-switch-dyb` 一行即可。`package.json` 里的 `engines.dsh` 与本地版本不匹配时，宿主会拒绝启用。
 
 ## 5. 跑测试
 
@@ -98,7 +98,7 @@ node test-full.js     # 189 项
 
 浏览器里的 client bundle 由 rc.5 的 client-hmr 每 0.5 秒轮询并热替换，改 `client.js` 通常不用重启；宿主半边 `index.js`、清单或配置改动后重启 DSH（或在插件页关再开）最稳。装好后核对：
 
-- [ ] **设置 → 插件** 里能看到 `dsh-conversation-toolkit-dyb`，开关为启用，图标是放大镜；
+- [ ] **设置 → 插件** 里能看到 `dsh-search-switch-dyb`，开关为启用，图标是放大镜；
 - [ ] **设置 → 搜索和布局 / Search & Layout** 出现独立分区，四个开关 + 「恢复默认」，拨动立即生效、刷新后仍保留；
 - [ ] 分区右上角 **「+」** 弹出输入框，下方「已有插件开关」可折叠、可模糊搜索；添加 `dsh-connect` 的「在左侧栏显示渠道中心入口」后出现在「已添加的开关」里，切换它能让「渠道中心」入口出现/消失；
 - [ ] 会话头部出现放大镜；点开或按 `⌘F`（Windows `Ctrl+F`）搜索当前会话，面板可拖下沿改高度；

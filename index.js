@@ -1,7 +1,7 @@
 import z from "@deepseek-ai/schemastery";
 
 /**
- * Host half of the conversation-toolkit bundle.
+ * Host half of the search-switch bundle.
  *
  * The four switches live in this plugin's config instead of the browser:
  * the settings service takes over defaults from this schema, and the Client

@@ -1,5 +1,5 @@
 {
-  "name": "dsh-conversation-toolkit-dyb",
+  "name": "dsh-search-switch-dyb",
   "version": "0.1.0",
   "description": "One plugin, four switchable conversation tweaks: find in the current session, fuzzy @ candidates, drag the composer height, and move decision buttons to the left.",
   "type": "module",
@@ -20,7 +20,7 @@
   "homepage": "https://devcloud.cn-north-4.huaweicloud.com/codehub/3123158/home",
   "repository": {
     "type": "git",
-    "url": "git+ssh://git@codehub.devcloud.cn-north-4.huaweicloud.com/b4473ce753cd4612a33af528532fd6c3/dsh-conversation-toolkit-dyb.git"
+    "url": "git+ssh://git@codehub.devcloud.cn-north-4.huaweicloud.com/b4473ce753cd4612a33af528532fd6c3/dsh-search-switch-dyb.git"
   },
   "bugs": {
     "url": "https://devcloud.cn-north-4.huaweicloud.com/codehub/3123158/home"

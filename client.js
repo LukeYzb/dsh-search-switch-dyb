@@ -1,5 +1,5 @@
 /**
- * dsh-conversation-toolkit-dyb — 一个插件，四个可单独开关的对话界面修正。
+ * dsh-search-switch-dyb — 一个插件，四个可单独开关的对话界面修正。
  *
  * 1. 搜索当前会话：会话头部放大镜 / Ctrl+F（macOS ⌘F），左上角落出搜索面板（可拖高度）。
  * 2. 模糊匹配：搜索面板与 @ 会话候选共用；搜索里字与字之间最多隔 5 个字符。
@@ -13,34 +13,34 @@
  * 名字后缀 -dyb = 大尾巴（山东话读 yǐ bā），是作者的插件统一后缀。
  */
 window.__ModuleLoader__.load({
-	id: "dsh-conversation-toolkit-dyb",
+	id: "dsh-search-switch-dyb",
 	factory(require) {
 		const React = require("react");
 		const ReactDOM = require("react-dom");
 		const primitives = require("@deepseek-ai/dsh-client-ui-primitives");
 		const h = React.createElement;
 
-		const NS = "conversation-toolkit";
+		const NS = "search-switch";
 		/** 快捷键提示按平台显示：macOS 用 ⌘F，其余用 Ctrl+F。 */
 		const IS_MAC =
 			typeof navigator !== "undefined" &&
 			/Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent || "");
 		/** Host loader entry id (see cordis.patch.yml) — also the host settings namespace. */
-		const ENTRY_ID = "conversation-toolkit-dyb";
+		const ENTRY_ID = "search-switch-dyb";
 		const SETTINGS_KEY = "dsh.conversation-toolkit:v1";
 		/** 模块级翻译器：@ 候选的标记文案在 React 之外也要用。 */
 		let translate = translator(null);
 
 		// ---------- 功能一：会话内查找 ----------
-		const FIND_EVENT_OPEN = "dsh-conversation-toolkit-dyb:find-open";
+		const FIND_EVENT_OPEN = "dsh-search-switch-dyb:find-open";
 		const FIND_HEIGHT_KEY = "dsh.conversation-toolkit:find-height";
 		const FIND_HEIGHT_LEGACY = "dsh.conversation-find:height";
 		/** 折叠态：存在即表示面板已折叠到最小高度。 */
 		const FIND_COLLAPSED_KEY = "dsh.conversation-toolkit:find-collapsed";
 		/** 折叠前的高度（数字）或 "default"（原来就是默认高度）。 */
 		const FIND_EXPAND_KEY = "dsh.conversation-toolkit:find-expand";
-		const HIGHLIGHT_ALL = "dsh-conversation-toolkit-dyb";
-		const HIGHLIGHT_CURRENT = "dsh-conversation-toolkit-dyb-current";
+		const HIGHLIGHT_ALL = "dsh-search-switch-dyb";
+		const HIGHLIGHT_CURRENT = "dsh-search-switch-dyb-current";
 		const FIND_MIN_H = 140;
 		const FIND_MAX_H = 720;
 		const FIND_DEFAULT_H = 320;
@@ -92,7 +92,7 @@ window.__ModuleLoader__.load({
 			"[data-conversation-tabs]",
 			"[data-width-handle]",
 			"[data-text-interaction-exclude]",
-			"[data-conversation-toolkit]",
+			"[data-search-switch]",
 			'[hidden]:not([hidden="until-found"])',
 		].join(",");
 
@@ -411,7 +411,7 @@ window.__ModuleLoader__.load({
 		// 文案
 		// ============================================================
 		const FALLBACK = {
-			"settings.title": "dsh-conversation-toolkit-dyb",
+			"settings.title": "dsh-search-switch-dyb",
 			"settings.nav": "搜索和布局",
 			"settings.description": "内置功能的开关；右上角「+」还能把别的插件已有的开关挂到这里。",
 			"settings.search": "搜索当前会话",
@@ -471,7 +471,7 @@ window.__ModuleLoader__.load({
 		};
 
 		const ZH = {
-			"settings.title": "dsh-conversation-toolkit-dyb",
+			"settings.title": "dsh-search-switch-dyb",
 			"settings.nav": "搜索和布局",
 			"settings.description": "内置功能的开关；右上角「+」还能把别的插件已有的开关挂到这里。",
 			"settings.search": "搜索当前会话",
@@ -531,7 +531,7 @@ window.__ModuleLoader__.load({
 		};
 
 		const EN = {
-			"settings.title": "dsh-conversation-toolkit-dyb",
+			"settings.title": "dsh-search-switch-dyb",
 			"settings.nav": "Search & Layout",
 			"settings.description": "Built-in feature switches; the + button pins switches that already exist in other plugins.",
 			"settings.search": "Find in this conversation",
@@ -652,11 +652,11 @@ window.__ModuleLoader__.load({
 
 		/** 一个样式片段一个 <style>：开关某个功能时整段卸掉。 */
 		function installStyles(part, text) {
-			const selector = 'style[data-plugin="dsh-conversation-toolkit-dyb"][data-part="' + part + '"]';
+			const selector = 'style[data-plugin="dsh-search-switch-dyb"][data-part="' + part + '"]';
 			const previous = document.querySelector(selector);
 			if (previous !== null) previous.remove();
 			const tag = document.createElement("style");
-			tag.dataset.plugin = "dsh-conversation-toolkit-dyb";
+			tag.dataset.plugin = "dsh-search-switch-dyb";
 			tag.dataset.part = part;
 			tag.textContent = text;
 			document.head.appendChild(tag);
@@ -1784,7 +1784,7 @@ window.__ModuleLoader__.load({
 					className: "ctk-panel",
 					style,
 					role: "search",
-					"data-conversation-toolkit": "",
+					"data-search-switch": "",
 					"data-focus-within": "true",
 					"aria-label": t("open"),
 					onKeyDown: onRootKeyDown,
@@ -2822,11 +2822,11 @@ window.__ModuleLoader__.load({
 			ctx.inject(["configForms"], (scope) => {
 				scope.effect(() => {
 					connectHostSettings(scope);
-				}, "conversation-toolkit: host settings");
+				}, "search-switch: host settings");
 			});
 
-			ctx.effect(() => installStyles("find", FIND_CSS), "conversation-toolkit: find styles");
-			ctx.effect(() => installStyles("settings", ROW_CSS), "conversation-toolkit: settings row styles");
+			ctx.effect(() => installStyles("find", FIND_CSS), "search-switch: find styles");
+			ctx.effect(() => installStyles("settings", ROW_CSS), "search-switch: settings row styles");
 
 			if (ctx.locale !== undefined && typeof ctx.locale.register === "function") {
 				ctx.effect(() => {
@@ -2836,7 +2836,7 @@ window.__ModuleLoader__.load({
 						disposeZh();
 						disposeEn();
 					};
-				}, "conversation-toolkit: dictionaries");
+				}, "search-switch: dictionaries");
 			}
 
 			// 功能二、三的样式随开关装卸
@@ -2866,7 +2866,7 @@ window.__ModuleLoader__.load({
 					if (disposeHeight !== null) disposeHeight();
 					if (disposeActions !== null) disposeActions();
 				};
-			}, "conversation-toolkit: feature styles");
+			}, "search-switch: feature styles");
 
 			// 折叠/还原只挂在输入框上沿的横条（把手）上，见 ComposerGrip 的 onToggle；
 			// 双击输入框正文不再触发，避免抢走"双击选词"。
@@ -2890,7 +2890,7 @@ window.__ModuleLoader__.load({
 				};
 				window.addEventListener("keydown", onKeyDown, true);
 				return () => window.removeEventListener("keydown", onKeyDown, true);
-			}, "conversation-toolkit: Ctrl+F");
+			}, "search-switch: Ctrl+F");
 
 			// 全局搜索：宿主会话搜索服务 + 会话列表（标题）+ 打开会话
 			ctx.inject(["sessions"], (scope) => {
@@ -2903,7 +2903,7 @@ window.__ModuleLoader__.load({
 						sessionSearchService = null;
 						sessionListSource = null;
 					};
-				}, "conversation-toolkit: session search");
+				}, "search-switch: session search");
 			});
 
 			ctx.inject(["uiWorkspace"], (scope) => {
@@ -2914,7 +2914,7 @@ window.__ModuleLoader__.load({
 					return () => {
 						sessionOpener = null;
 					};
-				}, "conversation-toolkit: open session");
+				}, "search-switch: open session");
 			});
 
 			// 功能四：包住宿主 `@` 源的候选，让会话候选也吃模糊匹配
@@ -2947,14 +2947,14 @@ window.__ModuleLoader__.load({
 						for (const dispose of [...disposers]) dispose();
 						disposers.clear();
 					};
-				}, "conversation-toolkit: fuzzy @ candidates");
+				}, "search-switch: fuzzy @ candidates");
 			});
 
 			ctx.slots.inject("conversation.session.header.utilities", () =>
 				ctx.slots.register(
 					{
 						name: "conversation.session.header.utilities",
-						id: "conversation-toolkit-dyb.find",
+						id: "search-switch-dyb.find",
 						order: 10,
 						locale: NS,
 						inject: () => ({
@@ -2972,7 +2972,7 @@ window.__ModuleLoader__.load({
 				ctx.slots.register(
 					{
 						name: "conversation.input.overlay",
-						id: "conversation-toolkit-dyb.composer-height",
+						id: "search-switch-dyb.composer-height",
 						order: 50,
 						locale: NS,
 						inject: () => ({}),
@@ -2986,7 +2986,7 @@ window.__ModuleLoader__.load({
 				ctx.slots.register(
 					{
 						name: "settings.section",
-						id: "conversation-toolkit-dyb",
+						id: "search-switch-dyb",
 						order: 46,
 						label: () => translate("settings.nav"),
 						locale: NS,
@@ -2998,7 +2998,7 @@ window.__ModuleLoader__.load({
 
 			// 设置侧栏里的导航图标（没有图标时宿主会退回齿轮）
 			ctx.slots.inject("settings.section.icon", () =>
-				ctx.slots.register({ name: "settings.section.icon", id: "conversation-toolkit-dyb" }, (owner) => {
+				ctx.slots.register({ name: "settings.section.icon", id: "search-switch-dyb" }, (owner) => {
 					const icon =
 						primitives.IconSlidersTwoOutlineRegular ?? primitives.IconSearchOutlineRegular;
 					return h(icon, { size: owner !== null && owner !== undefined && owner.size ? owner.size : 16 });

@@ -1,23 +1,23 @@
-# 发布手册 · dsh-conversation-toolkit-dyb
+# 发布手册 · dsh-search-switch-dyb
 
 面向：把这个包发到 npm，并让 DSH 生态的目录站/索引能搜到。
 
 > 本手册默认 Windows / PowerShell。macOS 设备的接入、测试与发布等价命令见 [NEW-DEVICE.md](./NEW-DEVICE.md)，脚本用 `scripts/publish.sh`。
 
-**当前发布状态（2026-12-17）**：发布版本定为 **`0.1.0`**，`0.1.0` 分支已合入 `main` 并保留（双击折叠、三行最小高度、搜索中状态、Ctrl+Shift+F 全局搜索、分批展示、搜索和布局设置与操控开关中心）；`npm pack --dry-run` 9 个文件 / 约 39 kB（38,659 字节）；`npm publish --dry-run` 通过；干净 Web profile 的 tarball 安装、`--dump-config`、宿主模块 import 与卸载均验证通过；macOS UI 已手动验收通过（DSH Desktop 0.15.0 / 核心 0.2.3-alpha.3）。**按用户决定暂缓正式发布**：待 Windows 设备侧确认后再 `npm login` 发布。
+**当前发布状态（2026-12-17）**：发布版本定为 **`0.1.0`**，`0.1.0` 分支已合入 `main` 并保留（双击折叠、三行最小高度、搜索中状态、Ctrl+Shift+F 全局搜索、分批展示、搜索和布局设置与操控开关中心）；`npm pack --dry-run` 9 个文件 / 约 39 kB（38,652 字节）；`npm publish --dry-run` 通过；干净 Web profile 的 tarball 安装、`--dump-config`、宿主模块 import 与卸载均验证通过；macOS UI 已手动验收通过（DSH Desktop 0.15.0 / 核心 0.2.3-alpha.3）。**按用户决定暂缓正式发布**：待 Windows 设备侧确认后再 `npm login` 发布。
 
 我一共核查了四件事（2026-11-20，Windows 本机）：
 
 | 项 | 结果 |
 |---|---|
-| npm 名字 `dsh-conversation-toolkit-dyb` | **可用**（registry.npmjs.org 返回 404） |
+| npm 名字 `dsh-search-switch-dyb` | **可用**（registry.npmjs.org 返回 404） |
 | registry.npmjs.org 连通 | 通（约 1.4s） |
 | 本机 npm 登录态 | **未登录**（`npm whoami` → ENEEDAUTH） |
 | 本机默认 registry | `http://maven.xtjc.net/repository/npm-all/`（内网，连不上）→ **每条命令都要显式 `--registry`** |
 
 ## 0. 代码仓库（已完成）
 
-仓库已建好并推送过：`git@codehub.devcloud.cn-north-4.huaweicloud.com:b4473ce753cd4612a33af528532fd6c3/dsh-conversation-toolkit-dyb.git`（华为 CodeHub，默认分支 `main` 是发布分支；`0.1.0` 是 win / mac 兼容代码分支，验证后合入 `main`）。`package.json` 的 `homepage` / `repository` / `bugs` 已指向它，`LICENSE` 署名是 `yuzhibin`。
+仓库已建好并推送过：`git@codehub.devcloud.cn-north-4.huaweicloud.com:b4473ce753cd4612a33af528532fd6c3/dsh-search-switch-dyb.git`（华为 CodeHub，默认分支 `main` 是发布分支；`0.1.0` 是 win / mac 兼容代码分支，验证后合入 `main`）。`package.json` 的 `homepage` / `repository` / `bugs` 已指向它，`LICENSE` 署名是 `yuzhibin`。
 
 发布包一律从 `main` 分支打包；设备分支功能成熟后合入 `main`，合入即视为可发布。
 
@@ -34,7 +34,7 @@ git push
 ## 1. 发布前自检（不用登录，随时可跑）
 
 ```powershell
-cd plugins\dsh-conversation-toolkit-dyb
+cd plugins\dsh-search-switch-dyb
 git switch main
 git pull --rebase
 npm pack --dry-run
@@ -43,7 +43,7 @@ npm pack --dry-run
 macOS / Linux：
 
 ```bash
-cd ~/Desktop/dsh-plugins/dsh-conversation-toolkit-dyb
+cd ~/Desktop/dsh-plugins/dsh-search-switch-dyb
 git switch main
 git pull --rebase
 npm pack --dry-run
@@ -56,18 +56,18 @@ npm pack --dry-run
 再确认 DSH 侧能认这个包（干净 profile 装一次本地目录）：
 
 ```powershell
-dsh plugin --profile pubcheck add F:\AI-deepseek\插件开发 - 搜索和布局调整\plugins\dsh-conversation-toolkit-dyb --registry https://registry.npmjs.org
-dsh --profile pubcheck --dump-config | Select-String conversation-toolkit
+dsh plugin --profile pubcheck add F:\AI-deepseek\插件开发 - 搜索和布局调整\plugins\dsh-search-switch-dyb --registry https://registry.npmjs.org
+dsh --profile pubcheck --dump-config | Select-String search-switch
 ```
 
 macOS / Linux：
 
 ```bash
 dsh plugin --profile pubcheck add "$PWD" --registry https://registry.npmjs.org
-dsh --profile pubcheck --dump-config | grep conversation-toolkit
+dsh --profile pubcheck --dump-config | grep search-switch
 ```
 
-看到 `conversation-toolkit` 这一行就说明 bundle patch、entry id、模块路径都能被宿主组合出来。
+看到 `search-switch` 这一行就说明 bundle patch、entry id、模块路径都能被宿主组合出来。
 
 ## 2. 发到 npm
 
@@ -80,7 +80,7 @@ npm publish --registry https://registry.npmjs.org
 或者直接跑脚本（带上第 0 步的检查、pack 自检、whoami、publish、发后回读版本）：
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File plugins\dsh-conversation-toolkit-dyb\scripts\publish.ps1
+powershell -ExecutionPolicy Bypass -File plugins\dsh-search-switch-dyb\scripts\publish.ps1
 ```
 
 macOS / Linux：
@@ -102,7 +102,7 @@ scripts/publish.sh
 `main` 是 CodeHub 上的默认分支兼发布分支；`0.1.0` 是 win / mac 兼容代码分支（见第 0 节）。剩下要做的是**收录前提**：华为 CodeHub 仓库没有 GitHub topic，生态目录站（`awesome-dsh-plugin` 的 `dsh-plugin` topic 扫描、dshfind/dshbase 等）目前只认 GitHub。所以要在生态里被发现，还是需要一份 GitHub 镜像仓库：
 
 ```powershell
-git remote add github https://github.com/<OWNER>/dsh-conversation-toolkit-dyb.git
+git remote add github https://github.com/<OWNER>/dsh-search-switch-dyb.git
 git push github main
 git push github 0.1.0
 ```
@@ -124,14 +124,14 @@ DSH 没有官方商店，「发现」有两条路：
 ## 5. 发布后验证（在别人机器上等价于）
 
 ```powershell
-dsh plugin --profile web add dsh-conversation-toolkit-dyb --registry https://registry.npmjs.org
+dsh plugin --profile web add dsh-search-switch-dyb --registry https://registry.npmjs.org
 ```
 
 macOS / Linux 同一条命令（shell 里直接跑即可）。
 
 装完刷新页面：会话头部出现放大镜、设置里多一个独立分区「搜索和布局 / Search & Layout」（四个开关 + 恢复默认 + 右上角「+」可挂别的插件已有的开关）。
 
-回滚：插件页把 bundle 取消勾选即可；彻底删掉用 `dsh plugin --profile web remove dsh-conversation-toolkit-dyb`。
+回滚：插件页把 bundle 取消勾选即可；彻底删掉用 `dsh plugin --profile web remove dsh-search-switch-dyb`。
 
 ## 6. 版本与兼容
 
