@@ -4,7 +4,7 @@
 
 > 本手册默认 Windows / PowerShell。macOS 设备的接入、测试与发布等价命令见 [NEW-DEVICE.md](./NEW-DEVICE.md)，脚本用 `scripts/publish.sh`。
 
-**当前发布状态（2026-12-17）**：`0.1.0` 已合入 `main`（0.1.1 基线 + 双击折叠、三行最小高度、搜索中状态、Ctrl+Shift+F 全局搜索、分批展示、搜索和布局设置与操控开关中心）；`npm pack --dry-run` 9 个文件 / 约 44.8 kB；`npm publish --dry-run` 通过；干净 Web profile 的 tarball 安装、`--dump-config`、宿主模块 import 与卸载均验证通过；macOS UI 已手动验收通过（DSH Desktop 0.15.0 / 核心 0.2.3-alpha.3）。剩余：`npm login` 后正式发布；Windows 设备侧发布前确认。
+**当前发布状态（2026-12-17）**：发布版本定为 **`0.1.0`**，`0.1.0` 分支已合入 `main` 并保留（双击折叠、三行最小高度、搜索中状态、Ctrl+Shift+F 全局搜索、分批展示、搜索和布局设置与操控开关中心）；`npm pack --dry-run` 9 个文件 / 约 44 kB（43,979 字节）；`npm publish --dry-run` 通过；干净 Web profile 的 tarball 安装、`--dump-config`、宿主模块 import 与卸载均验证通过；macOS UI 已手动验收通过（DSH Desktop 0.15.0 / 核心 0.2.3-alpha.3）。**按用户决定暂缓正式发布**：待 AI 兜底真机确认、Windows 设备侧确认后再 `npm login` 发布。
 
 我一共核查了四件事（2026-11-20，Windows 本机）：
 
@@ -135,9 +135,9 @@ macOS / Linux 同一条命令（shell 里直接跑即可）。
 
 ## 6. 版本与兼容
 
-- `main` 是发布分支（`0.1.1` 基线 + macOS 适配：`⌘F` 提示、`scripts/dev-link.mjs`、`scripts/publish.sh`、设备文档）；`0.1.0` 是最新代码分支（再叠了「双击横条折叠」「三行最小高度」「搜索中状态」「Ctrl+Shift+F 全局搜索」「分批展示」）。发版时按 `0.2.0` 走。加功能 → `0.2.0`；只修 bug → 补丁号。
+- 版本策略：当前发布版本定为 **`0.1.0`**（`main` 与 `0.1.0` 分支同一版本，`0.1.0` 分支合入后保留）；之后只修 bug → 补丁号（`0.1.x`），加功能 → `0.2.0`。
 - `engines.dsh` 写的是 `>=0.2.2-rc.1 <0.3.0`：DSH 0.3 会有破坏性变更，到时候先在本机对着 0.3 跑一遍 `test/test-toolkit.js`、`test/test-full.js` 和真机，再放宽/收紧这个范围。
-- 依赖的三个宿主侧东西都是「稳定面」：`data-*` 属性、CSS 变量、三个 slot（`conversation.session.header.utilities` / `conversation.input.overlay` / `settings.general.item`）。宿主改 slot 名会直接让功能消失，但不会崩，属于可预期降级。
+- 依赖的宿主侧稳定面：`data-*` 属性、CSS 变量、四个 slot（`conversation.session.header.utilities` / `conversation.input.overlay` / `settings.section` / `settings.section.icon`）；AI 兜底另外依赖 0.2.x 的 `configForms` / `llm` / `agentDefaultModel` 内部服务。宿主改 slot 名会直接让对应功能消失，但不会崩，属于可预期降级。
 
 ## 7. 为什么不发另外三个包
 
