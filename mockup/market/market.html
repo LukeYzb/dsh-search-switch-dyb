@@ -157,6 +157,7 @@
   .pick-row .pn{font-size:11.5px;color:#e2e8f2;font-weight:550}
   .pick-row .pd{font-size:9.5px;color:var(--dim);margin-top:1px}
   .pick-row .padd{margin-left:auto;font-size:10px;color:#bcd0ff;border:1px solid rgba(76,141,255,.25);border-radius:999px;padding:3px 8px;background:rgba(76,141,255,.1);white-space:nowrap}
+  .picker-hint{margin-top:9px;font-size:9.5px;line-height:1.45;color:var(--dim)}
   .ai-box{margin-top:10px;padding:10px;border:1px solid rgba(255,255,255,.1);border-radius:10px;background:rgba(255,255,255,.02)}
   .ai-ask{display:flex;align-items:center;gap:7px;font-size:10.5px;color:#aab5c6;line-height:1.45}
   .ai-ask .spark{color:#bcd0ff}
@@ -176,7 +177,7 @@
 <section class="view" data-view="overview">
   <div class="stage">
     <div class="topbar">
-      <div class="brand"><img src="../../icon.svg" alt=""><span><b>Conversation Toolkit</b><span class="badge">dsh-conversation-toolkit-dyb · 0.1.1</span></span></div>
+      <div class="brand"><img src="../../icon.svg" alt=""><span><b>Conversation Toolkit</b><span class="badge">dsh-conversation-toolkit-dyb · 0.1.0</span></span></div>
       <div class="top-note"><span class="zh">DSH 插件 · 对话界面修正</span><span class="en">DSH plugin · conversation UI fixes</span></div>
     </div>
     <div class="layout">
@@ -242,7 +243,7 @@
 <section class="view" data-view="search">
   <div class="stage">
     <div class="topbar">
-      <div class="brand"><img src="../../icon.svg" alt=""><span><b>Conversation Toolkit</b><span class="badge">dsh-conversation-toolkit-dyb · 0.1.1</span></span></div>
+      <div class="brand"><img src="../../icon.svg" alt=""><span><b>Conversation Toolkit</b><span class="badge">dsh-conversation-toolkit-dyb · 0.1.0</span></span></div>
       <div class="top-note"><span class="zh">DSH 插件 · 会话搜索</span><span class="en">DSH plugin · conversation search</span></div>
     </div>
     <div class="layout">
@@ -332,19 +333,18 @@
 <section class="view" data-view="settings">
   <div class="stage">
     <div class="topbar">
-      <div class="brand"><img src="../../icon.svg" alt=""><span><b>Conversation Toolkit</b><span class="badge">dsh-conversation-toolkit-dyb · 0.1.1</span></span></div>
+      <div class="brand"><img src="../../icon.svg" alt=""><span><b>Conversation Toolkit</b><span class="badge">dsh-conversation-toolkit-dyb · 0.1.0</span></span></div>
       <div class="top-note"><span class="zh">DSH 插件 · 设置与开关中心</span><span class="en">DSH plugin · settings &amp; switch hub</span></div>
     </div>
     <div class="layout">
       <div class="copy">
         <div class="eyebrow"><span class="zh">搜索和布局</span><span class="en">Search &amp; Layout</span></div>
         <h1><span class="zh">所有开关，<br><em>集中一处</em></span><span class="en">Every switch,<br><em>one place.</em></span></h1>
-        <p class="sub"><span class="zh">独立的「搜索和布局」分区，四个内置开关；还能把<b>别的插件已有的开关</b>挂过来，本地找不到时让 AI 兜底。</span><span class="en">A dedicated <b>Search &amp; Layout</b> section with four built-in switches — plus <b>switches from other plugins</b>, with an AI fallback when local search misses.</span></p>
+        <p class="sub"><span class="zh">独立的「搜索和布局」分区，四个内置开关；还能把<b>别的插件已有的开关</b>挂过来。</span><span class="en">A dedicated <b>Search &amp; Layout</b> section with four built-in switches — plus <b>switches from other plugins</b>.</span></p>
         <div class="pills">
           <span class="pill blue" data-zh="独立设置分区" data-en="Dedicated settings section"></span>
           <span class="pill" data-zh="操控开关中心" data-en="Switch hub"></span>
           <span class="pill" data-zh="本地模糊搜索" data-en="Local fuzzy search"></span>
-          <span class="pill" data-zh="AI 兜底" data-en="AI fallback"></span>
           <span class="pill" data-zh="即时生效" data-en="Live edits"></span>
         </div>
       </div>
@@ -380,17 +380,11 @@
             </div>
             <div class="picker">
               <h3 data-zh="添加操控开关" data-en="Add a switch"></h3>
-              <div class="pinput">⌕ <span data-zh="输入关键词或干脆描述一下" data-en="Type a keyword or describe it"></span></div>
+              <div class="pinput">⌕ <span data-zh="自动" data-en="auto"></span></div>
               <div class="pmeta"><span data-zh="已有插件开关" data-en="Existing plugin switches"></span><span data-zh="匹配 2 / 共 24" data-en="2 matched / 24 total"></span></div>
               <div class="pick-row"><span class="pico">↻</span><div><div class="pn" data-zh="自动继续" data-en="Auto-continue"></div><div class="pd">dsh-planbox-dyb · autoResume</div></div><span class="padd" data-zh="添加" data-en="Add"></span></div>
               <div class="pick-row"><span class="pico">⚙</span><div><div class="pn" data-zh="开发者工具" data-en="Developer tools"></div><div class="pd">ui-settings · developerTools</div></div><span class="padd" data-zh="添加" data-en="Add"></span></div>
-              <div class="ai-box">
-                <div class="ai-ask"><span class="spark">✦</span><span data-zh="没找到？让 AI 结合这句话分析一下……" data-en="Not found? Let AI analyze this description…"></span></div>
-                <div class="ai-found">
-                  <div class="afl" data-zh="AI 找到的可能可引用开关" data-en="AI suggestions"></div>
-                  <div class="ai-result"><span class="pico">↻</span><div><div data-zh="自动继续" data-en="Auto-continue"></div><div class="why" data-zh="“重启后继续”相关" data-en="Related to “continue after restart”"></div></div><span class="padd" data-zh="添加" data-en="Add"></span></div>
-                </div>
-              </div>
+              <div class="picker-hint" data-zh="本地匹配名称 / 描述 / 插件 id / key" data-en="Matches name, description, plugin id or key"></div>
             </div>
           </div>
         </div>
