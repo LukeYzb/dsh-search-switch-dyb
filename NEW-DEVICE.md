@@ -87,7 +87,7 @@ dsh --profile web --dump-config | grep -i -A5 conversation-toolkit
 cd test
 env -u npm_config_allow_scripts npm install --no-audit --no-fund --registry https://registry.npmjs.org
 node test-toolkit.js   # 81 项
-node test-full.js     # 216 项
+node test-full.js     # 189 项
 ```
 
 两套都应以 `ALL CHECKS PASSED` 结束。
@@ -100,7 +100,7 @@ node test-full.js     # 216 项
 
 - [ ] **设置 → 插件** 里能看到 `dsh-conversation-toolkit-dyb`，开关为启用，图标是放大镜；
 - [ ] **设置 → 搜索和布局 / Search & Layout** 出现独立分区，四个开关 + 「恢复默认」，拨动立即生效、刷新后仍保留；
-- [ ] 分区右上角 **「+」** 弹出输入框（灰字“输入关键词或干脆描述一下”），下方「已有插件开关」可折叠、可模糊搜索；添加 `dsh-connect` 的「在左侧栏显示渠道中心入口」后出现在「已添加的开关」里，切换它能让「渠道中心」入口出现/消失；本地搜不到时能触发 AI 兜底并给出候选或说明；
+- [ ] 分区右上角 **「+」** 弹出输入框，下方「已有插件开关」可折叠、可模糊搜索；添加 `dsh-connect` 的「在左侧栏显示渠道中心入口」后出现在「已添加的开关」里，切换它能让「渠道中心」入口出现/消失；
 - [ ] 会话头部出现放大镜；点开或按 `⌘F`（Windows `Ctrl+F`）搜索当前会话，面板可拖下沿改高度；
 - [ ] 输入框上沿出现把手，拖动改高度（最小三行、最大 500px），双击输入框折叠/展开，`Esc` 复位；
 - [ ] 搜索面板双击折叠到最小高度、再双击还原，把手双击同样切换；

@@ -86,7 +86,6 @@
 
 - 下方「已有插件开关」可折叠，可模糊搜索（名称 / 描述 / 插件 id / key），点击即添加到「已添加的开关」；
 - 已添加的开关直接读写来源插件的 Config（`ctx.configForms`），并跟随来源的值变化；
-- 本地搜不到时可让 AI 结合整句话分析（宿主 `/plugins/conversation-toolkit-dyb/ai-switch` 调默认模型），AI 只能从候选清单里选，客户端还会二次校验；
 - 已添加列表存在 `localStorage`（`dsh.conversation-toolkit:pins`），折叠状态也存在本地。
 
 ## 安装
@@ -110,7 +109,7 @@ macOS 设备开发把 `--branch main` 换成 `--branch 0.1.0`（win / mac 兼容
 
 也可以在「设置 → 插件 → 添加插件」里选本目录，效果相同。装完刷新页面或重启 DSH 均可；rc.5 的 client-hmr 会把新启用的插件图推给已经打开的页面，但宿主半边（`index.js` 等）的改动仍需重启或重开插件（见「开发」）。完整设备清单见 [NEW-DEVICE.md](./NEW-DEVICE.md)。
 
-要求 `dsh >= 0.2.2-rc.1 < 0.3.0` 与 Web GUI。无构建步骤；只有「+」里的 AI 兜底会调用一次宿主默认模型（本地有匹配时不调）。
+要求 `dsh >= 0.2.2-rc.1 < 0.3.0` 与 Web GUI。无构建步骤、不联网、不调模型。
 
 ## 实现要点
 
@@ -118,14 +117,14 @@ macOS 设备开发把 `--branch main` 换成 `--branch 0.1.0`（win / mac 兼容
 - 两个拖拽（面板下沿、输入框上沿）共用同一个 `useVerticalDrag`（pointer capture + 夹紧 + 双击复位 + 方向键）；
 - 面板位置跟随会话区（`ResizeObserver` + 窗口 resize），不再有轮询；拖动时也不再显示 px 徽标；
 - 选择器只用稳定 `data-*` 属性 + CSS Module 类名后缀（`*="actionRow"` / `*="footerActions"` / `*="footer"`）；
-- 「+ 添加开关」的候选来自 `ctx.configForms.describe()`（宿主各插件 Config 的顶层 boolean 字段，label 取 schema description；volatile 与否都标出来），读写走 `configForms.get(ns).set()`；AI 兜底由 `index.js` 的宿主路由 `POST /plugins/conversation-toolkit-dyb/ai-switch` 调 `ctx.llm.stream`，只接受 loopback 请求。
+- 「+ 添加开关」的候选来自 `ctx.configForms.describe()`（宿主各插件 Config 的顶层 boolean 字段，label 取 schema description），读写走 `configForms.get(ns).set()`；`index.js` 仍然只有 `Config` 与空的 `apply`，不提供任何路由。
 
 ## 已验证 / 未验证
 
-仓库里的 `test/` 是 jsdom + React 18 的测试台，两套脚本 **81 + 216 项检查**全绿：
+仓库里的 `test/` 是 jsdom + React 18 的测试台，两套脚本 **81 + 189 项检查**全绿：
 
 - `test/test-toolkit.js`（81 项）：模块形状、四个槽位、四个样式片段；设置行四个开关 + 恢复默认；逐个关掉功能后的 DOM/CSS 变化；搜索（精确 + 5 字内近似、多词、折叠展开、面板拖动与记忆）；历史加载；`@` 模糊。
-- `test/test-full.js`（216 项）：搜索中状态、分批展示（标题先出 / 翻一页就出结果）、Ctrl+Shift+F 全局搜索（会话标题 / 打开会话 / hasMore / 索引关闭时的标题回退）；包元数据与发布形态；宿主 `Config` schema；宿主配置优先与旧键迁移；5/6 字间隔边界；高亮段数；开关矩阵；输入框高度与三行最小值；双击折叠/还原、折叠态拖拽跟手；搜索面板双击折叠；确认按钮样式；300 条消息下的耗时；恢复默认写宿主；操控开关中心（候选枚举 / 模糊过滤 / 折叠 / 添加移除切换 / 已添加列表恢复 / 中英占位文案）、AI 兜底（0 命中触发 / 载荷 / 伪造结果剔除 / 无结果 / 降级）与宿主 AI 路由（loopback 守卫、默认模型、提示词、503 降级）。
+- `test/test-full.js`（189 项）：搜索中状态、分批展示（标题先出 / 翻一页就出结果）、Ctrl+Shift+F 全局搜索（会话标题 / 打开会话 / hasMore / 索引关闭时的标题回退）；包元数据与发布形态；宿主 `Config` schema；宿主配置优先与旧键迁移；5/6 字间隔边界；高亮段数；开关矩阵；输入框高度与三行最小值；双击折叠/还原、折叠态拖拽跟手；搜索面板双击折叠；确认按钮样式；300 条消息下的耗时；恢复默认写宿主；操控开关中心（候选枚举 / 模糊过滤 / 折叠 / 添加移除切换 / 已添加列表恢复 / 中英界面文案）。
 
 真实浏览器观感已由用户在 macOS 上手动验收通过（2026-12-17，DSH Desktop 0.15.0 / 核心 0.2.3-alpha.3，Node 24.21）；干净 profile 的 tarball 安装、卸载链路同样验证通过。Windows 侧由 Windows 设备验收。
 
