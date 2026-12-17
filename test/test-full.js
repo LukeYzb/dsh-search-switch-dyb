@@ -419,6 +419,21 @@ async function runDomSuite() {
 
 	check("zh dictionary registered", Boolean(dictionaries.zh?.["settings.title"]));
 	check("en dictionary registered", Boolean(dictionaries.en?.["settings.title"]));
+	const zhKeys = Object.keys(dictionaries.zh ?? {}).sort();
+	const enKeys = Object.keys(dictionaries.en ?? {}).sort();
+	const missingInZh = enKeys.filter((key) => !(key in (dictionaries.zh ?? {})));
+	const missingInEn = zhKeys.filter((key) => !(key in (dictionaries.en ?? {})));
+	check(
+		"zh/en dictionaries mirror each other's keys",
+		missingInZh.length === 0 && missingInEn.length === 0,
+		"missingInZh=" + missingInZh.join(",") + " missingInEn=" + missingInEn.join(","),
+	);
+	check(
+		"zh dictionary has the new search labels (no English fallback)",
+		["scope.label", "scope.directory", "scope.content", "scope.all", "flag.label", "flag.case", "flag.word", "flag.regex", "recent.title", "recent.clear", "regex.invalid", "global.flagsNote", "global.regexNote"].every(
+			(key) => typeof dictionaries.zh?.[key] === "string" && dictionaries.zh[key] !== key,
+		),
+	);
 	check("nav label zh", dictionaries.zh?.["settings.nav"] === "搜索和布局", dictionaries.zh?.["settings.nav"]);
 	check("nav label en", dictionaries.en?.["settings.nav"] === "Search & Layout", dictionaries.en?.["settings.nav"]);
 	check("header slot", Boolean(slots["conversation.session.header.utilities"]));
