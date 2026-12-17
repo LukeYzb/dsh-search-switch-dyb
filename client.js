@@ -1,4 +1,4 @@
-﻿/**
+/**
  * dsh-conversation-toolkit-dyb — 一个插件，四个可单独开关的对话界面修正。
  *
  * 1. 搜索当前会话：会话头部放大镜 / Ctrl+F（macOS ⌘F），左上角落出搜索面板（可拖高度）。
@@ -47,6 +47,16 @@ window.__ModuleLoader__.load({
 		const FIND_STEP = 24;
 		const FIND_PANEL_W = 400;
 		const FIND_MAX_MATCHES = 400;
+
+		// 全局搜索用到的宿主服务（apply 里注入；取不到时局部搜索照常工作）
+		/** (query, signal) => Promise<RemoteResult<{ items, hasMore }>> */
+		let sessionSearchService = null;
+		/** ObservableSnapshot<SessionListState>，用来把 sessionId 换成会话标题 */
+		let sessionListSource = null;
+		/** (sessionId) => void，点全局结果后打开对应会话 */
+		let sessionOpener = null;
+		/** 从全局结果跳转后，等目标会话挂载再自动打开本地搜索 */
+		let pendingFindQuery = null;
 
 		// ---------- 功能二：输入框高度 ----------
 		const PIN_VAR = "--dsh-composer-pin-h";
@@ -239,7 +249,7 @@ window.__ModuleLoader__.load({
 			"settings.title": "dsh-conversation-toolkit-dyb",
 			"settings.description": "三个功能可以单独开关，改动立即生效。",
 			"settings.search": "搜索当前会话",
-			"settings.searchHint": "会话头部的放大镜按钮；Ctrl+F / Cmd+F 也能打开",
+			"settings.searchHint": "会话头部的放大镜按钮；Ctrl+F 搜本会话，Ctrl+Shift+F 搜全部会话",
 			"settings.fuzzy": "模糊匹配",
 			"settings.fuzzyHint": "会话内搜索与 @ 候选都支持乱序、多词匹配（精确命中优先）",
 			"settings.composerHeight": "拖动调整输入框高度",
@@ -259,7 +269,15 @@ window.__ModuleLoader__.load({
 			empty: "没有找到匹配。更早的历史可能还没有加载进来。",
 			"paging.load": "加载更早的消息再搜",
 			"paging.busy": "正在加载更早的消息…",
-			"count.none": "无结果",
+			searching: "搜索中…",
+			"mode.session": "当前会话",
+			"mode.global": "全部会话",
+			"mode.switch": "切换搜索范围（Ctrl+Shift+F 搜全部会话）",
+			"global.hint": "输入关键词，搜索所有会话里已索引的消息。",
+			"global.empty": "没有匹配的会话。",
+			"global.more": "还有更多结果，输入更精确的关键词试试。",
+			"global.error": "全局搜索失败",
+			"global.unavailable": "全局搜索不可用：宿主没有提供会话搜索服务。",
 			"role.user": "你",
 			"role.assistant": "助手",
 			"role.tool": "工具",
@@ -276,7 +294,7 @@ window.__ModuleLoader__.load({
 			"settings.title": "dsh-conversation-toolkit-dyb",
 			"settings.description": "三个功能可以单独开关，改动立即生效。",
 			"settings.search": "搜索当前会话",
-			"settings.searchHint": "会话头部的放大镜按钮；Ctrl+F / Cmd+F 也能打开",
+			"settings.searchHint": "会话头部的放大镜按钮；Ctrl+F 搜本会话，Ctrl+Shift+F 搜全部会话",
 			"settings.fuzzy": "模糊匹配",
 			"settings.fuzzyHint": "会话内搜索与 @ 候选都支持乱序、多词匹配（精确命中优先）",
 			"settings.composerHeight": "拖动调整输入框高度",
@@ -296,7 +314,15 @@ window.__ModuleLoader__.load({
 			empty: "没有找到匹配。更早的历史可能还没有加载进来。",
 			"paging.load": "加载更早的消息再搜",
 			"paging.busy": "正在加载更早的消息…",
-			"count.none": "无结果",
+			searching: "搜索中…",
+			"mode.session": "当前会话",
+			"mode.global": "全部会话",
+			"mode.switch": "切换搜索范围（Ctrl+Shift+F 搜全部会话）",
+			"global.hint": "输入关键词，搜索所有会话里已索引的消息。",
+			"global.empty": "没有匹配的会话。",
+			"global.more": "还有更多结果，输入更精确的关键词试试。",
+			"global.error": "全局搜索失败",
+			"global.unavailable": "全局搜索不可用：宿主没有提供会话搜索服务。",
 			"role.user": "你",
 			"role.assistant": "助手",
 			"role.tool": "工具",
@@ -313,7 +339,7 @@ window.__ModuleLoader__.load({
 			"settings.title": "dsh-conversation-toolkit-dyb",
 			"settings.description": "Three independent switches; changes apply immediately.",
 			"settings.search": "Find in this conversation",
-			"settings.searchHint": "The magnifier in the session header; Ctrl+F / Cmd+F also opens it",
+			"settings.searchHint": "The magnifier in the session header; Ctrl+F for this chat, Ctrl+Shift+F for all chats",
 			"settings.fuzzy": "Fuzzy matching",
 			"settings.fuzzyHint":
 				"Both the in-conversation search and @ candidates match out of order and across words; exact hits come first",
@@ -337,6 +363,15 @@ window.__ModuleLoader__.load({
 			empty: "No matches. Older history may not be loaded yet.",
 			"paging.load": "Load earlier messages and search again",
 			"paging.busy": "Loading earlier messages…",
+			searching: "Searching…",
+			"mode.session": "This chat",
+			"mode.global": "All chats",
+			"mode.switch": "Switch search scope (Ctrl+Shift+F searches all chats)",
+			"global.hint": "Type to search indexed messages across every chat.",
+			"global.empty": "No matching chats.",
+			"global.more": "More results exist — try a more specific phrase.",
+			"global.error": "Global search failed",
+			"global.unavailable": "Global search unavailable: the host exposes no session search.",
 			"count.none": "No results",
 			"role.user": "You",
 			"role.assistant": "Assistant",
@@ -892,20 +927,92 @@ window.__ModuleLoader__.load({
 			return { text: t("role.other"), tone: "other" };
 		}
 
+		/** 订阅会话列表快照（全局搜索里把 sessionId 解析成标题）。 */
+		function useSessionsSnapshot(source) {
+			const [snapshot, setSnapshot] = React.useState(() => {
+				try {
+					return source !== null && source !== undefined && typeof source.getSnapshot === "function"
+						? source.getSnapshot()
+						: null;
+				} catch (error) {
+					return null;
+				}
+			});
+			React.useEffect(() => {
+				if (source === null || source === undefined || typeof source.subscribe !== "function") {
+					return undefined;
+				}
+				const read = () => {
+					try {
+						setSnapshot(source.getSnapshot());
+					} catch (error) {
+						/* 忽略 */
+					}
+				};
+				read();
+				return source.subscribe(read);
+			}, [source]);
+			return snapshot;
+		}
+
+		function sessionTitleOf(snapshot, id) {
+			const rows = snapshot !== null && snapshot !== undefined ? snapshot.byId : undefined;
+			const row = rows !== undefined && rows !== null ? rows[id] : undefined;
+			if (row === null || row === undefined) return String(id);
+			const title = row.displayTitle !== undefined ? row.displayTitle : row.title;
+			return typeof title === "string" && title !== "" ? title : String(id);
+		}
+
+		/** 把一段文本里和查询相同的片段标成 <mark>（字面量、不区分大小写）。 */
+		function markQuery(text, query) {
+			const source = String(text === null || text === undefined ? "" : text);
+			const needle = String(query === null || query === undefined ? "" : query).trim();
+			if (needle === "") return [source];
+			const lower = source.toLowerCase();
+			const target = needle.toLowerCase();
+			const parts = [];
+			let from = 0;
+			while (from < source.length) {
+				const at = lower.indexOf(target, from);
+				if (at < 0) break;
+				if (at > from) parts.push(source.slice(from, at));
+				parts.push(h("mark", { key: "gmark-" + at }, source.slice(at, at + needle.length)));
+				from = at + needle.length;
+			}
+			if (from < source.length) parts.push(source.slice(from));
+			return parts;
+		}
+
 		function FindPanel(props) {
 			const t = React.useMemo(() => translator(props.bind), [props.bind]);
 			const settings = useSettings();
-			const [query, setQuery] = React.useState("");
+			const [query, setQuery] = React.useState(() =>
+				props.request !== undefined && typeof props.request.query === "string" ? props.request.query : "",
+			);
 			const [matches, setMatches] = React.useState([]);
 			const [current, setCurrent] = React.useState(0);
 			const [scan, setScan] = React.useState(0);
 			const [box, setBox] = React.useState(() => panelBox(readFindHeight()));
 			const [resizing, setResizing] = React.useState(false);
 			const [paging, setPaging] = React.useState(false);
+			const [mode, setMode] = React.useState(() =>
+				props.request !== undefined && props.request.mode === "global" ? "global" : "session",
+			);
+			const [searching, setSearching] = React.useState(false);
+			const [globalRows, setGlobalRows] = React.useState([]);
+			const [globalMore, setGlobalMore] = React.useState(false);
+			const [globalError, setGlobalError] = React.useState("");
+			const modeRef = React.useRef(mode);
+			const searchSeqRef = React.useRef(0);
+			const requestSeq = props.request !== undefined ? props.request.seq : 0;
+			const sessionsState = useSessionsSnapshot(props.sessionList);
+
+			modeRef.current = mode;
 
 			const inputRef = React.useRef(null);
 			const gripRef = React.useRef(null);
 			const pagingRef = React.useRef(false);
+			const searchingRef = React.useRef(false);
 			const autoPagedRef = React.useRef("");
 			const heightRef = React.useRef(box.height);
 			const queryRef = React.useRef("");
@@ -953,12 +1060,20 @@ window.__ModuleLoader__.load({
 				[props.inputActions],
 			);
 
+			const setBusy = React.useCallback((value) => {
+				searchingRef.current = value;
+				setSearching(value);
+			}, []);
+
 			const search = React.useCallback(
 				(reset) => {
+					if (modeRef.current === "global") return;
 					const text = queryRef.current;
+					const seq = (searchSeqRef.current += 1);
 					if (text.trim() === "") {
 						applyResults([], 0);
 						clearHighlights();
+						setBusy(false);
 						return;
 					}
 					const found = searchConversation(text, getSettings().fuzzy);
@@ -968,17 +1083,22 @@ window.__ModuleLoader__.load({
 					applyResults(found, index);
 					if (found.length > 0 && reset) {
 						revealAndScroll(found[index].anchor);
+						setBusy(false);
 						return;
 					}
 					// 一条都没搜到：自动往更早的历史翻 3 页再试一次（同一个查询只自动翻一次）
 					if (reset && found.length === 0 && autoPagedRef.current !== text) {
 						autoPagedRef.current = text;
 						pageHistory(3).then((pulled) => {
+							if (seq !== searchSeqRef.current) return;
 							if (pulled) search(true);
+							else setBusy(false);
 						});
+						return;
 					}
+					setBusy(false);
 				},
-				[applyResults, pageHistory],
+				[applyResults, pageHistory, setBusy],
 			);
 
 			const goTo = React.useCallback((index) => {
@@ -992,6 +1112,28 @@ window.__ModuleLoader__.load({
 			}, []);
 
 			const step = React.useCallback((delta) => goTo(currentRef.current + delta), [goTo]);
+
+			/**
+			 * 点全局结果：打开那个会话，并把关键词带过去。
+			 * 目标会话的头部挂载后，用带 sessionId 的 FIND_EVENT_OPEN 通知它自动打开本地搜索。
+			 */
+			const openGlobalResult = (item) => {
+				if (typeof props.openSession !== "function") return;
+				const target = item.sessionId;
+				pendingFindQuery = query;
+				props.onClose();
+				props.openSession(target);
+				for (const delay of [450, 1100, 2000]) {
+					window.setTimeout(() => {
+						if (pendingFindQuery === null) return;
+						window.dispatchEvent(
+							new CustomEvent(FIND_EVENT_OPEN, {
+								detail: { fromPending: true, sessionId: target },
+							}),
+						);
+					}, delay);
+				}
+			};
 
 			React.useEffect(() => {
 				const element = inputRef.current;
@@ -1008,17 +1150,98 @@ window.__ModuleLoader__.load({
 				};
 			}, []);
 
+			// 面板再次被唤起（Ctrl+F / Ctrl+Shift+F / 从全局结果跳转）时，按请求切换模式与查询
+			React.useEffect(() => {
+				if (requestSeq === 0 || props.request === undefined) return;
+				const next = props.request;
+				setMode(next.mode === "global" ? "global" : "session");
+				if (typeof next.query === "string" && next.query !== "") setQuery(next.query);
+			}, [requestSeq]);
+
 			React.useEffect(() => {
 				queryRef.current = query;
+				if (mode === "global") return undefined;
+				searchSeqRef.current += 1;
+				setBusy(query.trim() !== "");
 				const timer = window.setTimeout(() => search(true), 140);
 				return () => window.clearTimeout(timer);
-			}, [query, search]);
+			}, [query, mode, search]);
 
 			React.useEffect(() => {
 				if (scan === 0) return undefined;
 				const timer = window.setTimeout(() => search(false), 160);
 				return () => window.clearTimeout(timer);
 			}, [scan, search]);
+
+			// 全局搜索：一次搜所有会话（宿主 sessions.search），防抖 + 可取消
+			React.useEffect(() => {
+				if (mode !== "global") return undefined;
+				searchSeqRef.current += 1;
+				applyResults([], 0);
+				clearHighlights();
+				const text = query.trim();
+				setGlobalError("");
+				if (text === "") {
+					setGlobalRows([]);
+					setGlobalMore(false);
+					setBusy(false);
+					return undefined;
+				}
+				const perform = props.searchSessions;
+				if (typeof perform !== "function") {
+					setGlobalRows([]);
+					setGlobalMore(false);
+					setGlobalError(t("global.unavailable"));
+					setBusy(false);
+					return undefined;
+				}
+				const controller = new AbortController();
+				setBusy(true);
+				const timer = window.setTimeout(() => {
+					let pending;
+					try {
+						pending = perform(text, controller.signal);
+					} catch (error) {
+						pending = Promise.reject(error);
+					}
+					Promise.resolve(pending)
+						.then((result) => {
+							if (controller.signal.aborted) return;
+							if (result !== null && result !== undefined && result.ok === true) {
+								const value =
+									result.value !== undefined && result.value !== null ? result.value : {};
+								setGlobalRows(Array.isArray(value.items) ? value.items : []);
+								setGlobalMore(value.hasMore === true);
+								setGlobalError("");
+							} else {
+								setGlobalRows([]);
+								setGlobalMore(false);
+								setGlobalError(
+									result !== null &&
+										result !== undefined &&
+										result.error !== undefined &&
+										result.error !== null
+										? String(result.error.message ?? t("global.error"))
+										: t("global.error"),
+								);
+							}
+							setBusy(false);
+						})
+						.catch((error) => {
+							if (controller.signal.aborted) return;
+							setGlobalRows([]);
+							setGlobalMore(false);
+							setGlobalError(
+								String(error !== null && error !== undefined && error.message ? error.message : t("global.error")),
+							);
+							setBusy(false);
+						});
+				}, 260);
+				return () => {
+					window.clearTimeout(timer);
+					controller.abort();
+				};
+			}, [mode, query, props.searchSessions, applyResults, setBusy, t]);
 
 			// 模糊匹配开关变了就重算（开关在设置页，面板可能开着）
 			React.useEffect(() => {
@@ -1124,7 +1347,38 @@ window.__ModuleLoader__.load({
 			};
 
 			let body;
-			if (query.trim() === "") {
+			if (mode === "global") {
+				if (query.trim() === "") {
+					body = [h("div", { className: "ctk-hint", key: "global-hint" }, t("global.hint"))];
+				} else if (globalError !== "") {
+					body = [h("div", { className: "ctk-hint", key: "global-error" }, globalError)];
+				} else if (globalRows.length === 0) {
+					body = searching ? [] : [h("div", { className: "ctk-hint", key: "global-empty" }, t("global.empty"))];
+				} else {
+					body = globalRows.map((item, index) =>
+						h(
+							"button",
+							{
+								type: "button",
+								key: "global-" + String(item.sessionId) + "-" + index,
+								className: "ctk-row",
+								role: "option",
+								onClick: () => openGlobalResult(item),
+							},
+							h(
+								"span",
+								{ className: "ctk-meta" },
+								h(
+									"span",
+									{ className: "ctk-tag tone-session", key: "session" },
+									sessionTitleOf(sessionsState, item.sessionId),
+								),
+							),
+							h("span", { className: "ctk-snippet" }, ...markQuery(item.snippet, query)),
+						),
+					);
+				}
+			} else if (query.trim() === "") {
 				body = h("div", { className: "ctk-hint" }, t("hint.idle"));
 			} else if (matches.length === 0) {
 				body = h("div", { className: "ctk-hint" }, t("empty"));
@@ -1167,11 +1421,40 @@ window.__ModuleLoader__.load({
 			const total = matches.length;
 			let countText = "";
 			if (query.trim() !== "") {
-				countText =
-					total === 0
-						? t("count.none")
-						: current + 1 + "/" + total + (total >= FIND_MAX_MATCHES ? "+" : "");
+				if (mode === "global") {
+					countText =
+						globalRows.length === 0
+							? searching
+								? ""
+								: t("count.none")
+							: String(globalRows.length) + (globalMore ? "+" : "");
+				} else {
+					countText =
+						total === 0
+							? t("count.none")
+							: current + 1 + "/" + total + (total >= FIND_MAX_MATCHES ? "+" : "");
+				}
 			}
+
+			// 没搜完（防抖中 / 翻历史中 / 全局请求进行中）：结果底部加一行「搜索中…」
+			const searchingRow =
+				searching || (mode === "session" && paging)
+					? h(
+							"div",
+							{
+								className: "ctk-searching",
+								role: "status",
+								"aria-live": "polite",
+								key: "searching",
+							},
+							h("span", { className: "ctk-dot", "aria-hidden": "true" }),
+							t("searching"),
+						)
+					: null;
+			const listBody = (Array.isArray(body) ? body.slice() : [body]).filter(
+				(node) => node !== null && node !== undefined,
+			);
+			if (searchingRow !== null) listBody.push(searchingRow);
 
 			const style = {
 				left: box.left + "px",
@@ -1218,7 +1501,7 @@ window.__ModuleLoader__.load({
 							className: "ctk-iconbtn",
 							title: t("prev"),
 							"aria-label": t("prev"),
-							disabled: total === 0,
+							disabled: total === 0 || mode === "global",
 							onClick: () => step(-1),
 						},
 						h(primitives.IconChevronUpOutlineRegular, { size: 14 }),
@@ -1230,10 +1513,21 @@ window.__ModuleLoader__.load({
 							className: "ctk-iconbtn",
 							title: t("next"),
 							"aria-label": t("next"),
-							disabled: total === 0,
+							disabled: total === 0 || mode === "global",
 							onClick: () => step(1),
 						},
 						h(primitives.IconChevronDownOutlineRegular, { size: 14 }),
+					),
+					h(
+						"button",
+						{
+							type: "button",
+							className: "ctk-mode",
+							title: t("mode.switch"),
+							"aria-label": t("mode.switch"),
+							onClick: () => setMode((value) => (value === "global" ? "session" : "global")),
+						},
+						mode === "global" ? t("mode.global") : t("mode.session"),
 					),
 					h(
 						"button",
@@ -1247,13 +1541,20 @@ window.__ModuleLoader__.load({
 						h(primitives.IconCloseOutlineRegular, { size: 14 }),
 					),
 				),
-				h("div", { className: "ctk-list", role: "listbox", "aria-label": t("results") }, body),
-				query.trim() !== "" && matches.length === 0 && typeof props.inputActions?.loadOlder === "function"
+				h(
+					"div",
+					{ className: "ctk-list", role: "listbox", "aria-label": t("results") },
+					listBody,
+				),
+				mode === "session" &&
+				query.trim() !== "" &&
+				matches.length === 0 &&
+				typeof props.inputActions?.loadOlder === "function"
 					? h(
 							"div",
 							{ className: "ctk-foot" },
 							paging
-								? h("span", null, t("paging.busy"))
+								? null
 								: h(
 										"button",
 										{
@@ -1269,7 +1570,10 @@ window.__ModuleLoader__.load({
 									),
 						)
 					: null,
-				total >= FIND_MAX_MATCHES
+				mode === "global" && globalMore
+					? h("div", { className: "ctk-foot" }, h("span", null, t("global.more")))
+					: null,
+				total >= FIND_MAX_MATCHES && mode === "session"
 					? h(
 							"div",
 							{ className: "ctk-foot" },
@@ -1301,9 +1605,22 @@ window.__ModuleLoader__.load({
 		function FindHeaderAction(props) {
 			const settings = useSettings();
 			const [open, setOpen] = React.useState(false);
+			const [request, setRequest] = React.useState(() => ({ seq: 0, mode: "session", query: "" }));
+			const requestSeqRef = React.useRef(0);
 			const bind = props.t;
 			const label = typeof bind === "function" ? bind("open") : FALLBACK.open;
 			const enabled = settings.search;
+			const sessionId = props.sessionId;
+
+			const openWith = React.useCallback((mode, query) => {
+				requestSeqRef.current += 1;
+				setRequest({
+					seq: requestSeqRef.current,
+					mode: mode === "global" ? "global" : "session",
+					query: typeof query === "string" ? query : "",
+				});
+				setOpen(true);
+			}, []);
 
 			React.useEffect(() => {
 				if (!enabled) {
@@ -1311,13 +1628,34 @@ window.__ModuleLoader__.load({
 					return undefined;
 				}
 				if (typeof props.trackPresence === "function") props.trackPresence(true);
-				const onOpen = () => setOpen(true);
+				const onOpen = (event) => {
+					const detail = event !== null && event !== undefined ? event.detail : null;
+					// 从全局结果跳到别的会话：只有目标会话的头部才消费待搜索词
+					if (detail !== null && typeof detail === "object" && detail.fromPending === true) {
+						if (pendingFindQuery === null) return;
+						if (
+							detail.sessionId !== undefined &&
+							sessionId !== undefined &&
+							detail.sessionId !== sessionId
+						) {
+							return;
+						}
+						const query = pendingFindQuery;
+						pendingFindQuery = null;
+						openWith("session", query);
+						return;
+					}
+					openWith(
+						detail !== null && typeof detail === "object" && detail.mode === "global" ? "global" : "session",
+						detail !== null && typeof detail === "object" ? detail.query : "",
+					);
+				};
 				window.addEventListener(FIND_EVENT_OPEN, onOpen);
 				return () => {
 					if (typeof props.trackPresence === "function") props.trackPresence(false);
 					window.removeEventListener(FIND_EVENT_OPEN, onOpen);
 				};
-			}, [enabled]);
+			}, [enabled, sessionId, openWith]);
 
 			if (!enabled) return null;
 
@@ -1329,12 +1667,17 @@ window.__ModuleLoader__.load({
 					{
 						type: "button",
 						className: "ctk-trigger",
-						title: label + (IS_MAC ? " · ⌘F" : " · Ctrl+F"),
+						title:
+							label +
+							(IS_MAC ? " · ⌘F / ⇧⌘F" : " · Ctrl+F / Ctrl+Shift+F"),
 						"aria-label": label,
 						"aria-haspopup": "dialog",
 						"aria-expanded": open,
 						"data-active": open ? "true" : "false",
-						onClick: () => setOpen((value) => !value),
+						onClick: () => {
+							if (open) setOpen(false);
+							else openWith("session", "");
+						},
 					},
 					h(primitives.IconSearchOutlineRegular, { size: 15 }),
 				),
@@ -1343,6 +1686,11 @@ window.__ModuleLoader__.load({
 							h(FindPanel, {
 								bind: typeof bind === "function" ? bind : null,
 								inputActions: props.inputActions,
+								request,
+								searchSessions:
+									sessionSearchService !== null ? sessionSearchService : undefined,
+								sessionList: sessionListSource !== null ? sessionListSource : undefined,
+								openSession: sessionOpener !== null ? sessionOpener : undefined,
 								onClose: () => setOpen(false),
 							}),
 							document.body,
@@ -1786,6 +2134,10 @@ window.__ModuleLoader__.load({
 			'.ctk-row[data-current="true"]{background:rgba(120,150,255,.16);background:color-mix(in srgb,var(--dsw-alias-state-business-primary,#4c8dff) 20%,transparent)}',
 			".ctk-meta{display:flex;align-items:center;gap:6px;font-size:10px;line-height:14px;letter-spacing:.02em;color:var(--dsw-alias-label-tertiary,#8b8f95);text-transform:none}",
 			".ctk-tag{flex:none}",
+			".ctk-tag.tone-session{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-secondary,#b6bac0)}",
+			".ctk-mode{flex:none;display:inline-flex;align-items:center;height:22px;padding:0 7px;border:1px solid var(--dsw-elevation-stroke-color,rgba(255,255,255,.12));border-radius:999px;background:transparent;color:var(--dsw-alias-label-secondary,#b6bac0);font:inherit;font-size:11px;line-height:20px;cursor:pointer;white-space:nowrap}",
+			".ctk-mode:hover{background:var(--dsw-alias-bg-layer-2,rgba(255,255,255,.08));color:var(--dsw-alias-label-primary,#e8eaed)}",
+			".ctk-mode:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#4c8dff);outline-offset:1px}",
 			".ctk-tag.tone-user{color:var(--dsw-alias-state-business-primary,#4c8dff)}",
 			".ctk-snippet{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary,#b6bac0);overflow-wrap:anywhere;white-space:pre-wrap}",
 			".ctk-snippet mark{padding:0 1px;border-radius:3px;background:rgba(255,196,0,.34);color:inherit}",
@@ -1793,6 +2145,9 @@ window.__ModuleLoader__.load({
 			".ctk-more{border:0;background:transparent;padding:2px 0;font:inherit;font-size:11px;line-height:16px;color:var(--dsw-alias-label-secondary,#b6bac0);cursor:pointer;text-decoration:underline;text-underline-offset:2px}",
 			".ctk-more:hover{color:var(--dsw-alias-label-primary,#e8eaed)}",
 			".ctk-more:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#4c8dff);outline-offset:2px;border-radius:4px}",
+			".ctk-searching{display:flex;align-items:center;gap:6px;padding:7px 8px;font-size:11px;line-height:16px;color:var(--dsw-alias-label-tertiary,#8b8f95)}",
+			".ctk-dot{flex:none;width:8px;height:8px;border-radius:50%;border:1.5px solid currentColor;border-right-color:transparent;animation:ctk-spin .7s linear infinite}",
+			"@keyframes ctk-spin{to{transform:rotate(360deg)}}",
 			".ctk-sizegrip{flex:none;display:flex;align-items:center;justify-content:center;height:12px;cursor:ns-resize;touch-action:none;user-select:none;-webkit-user-select:none;background:transparent}",
 			'.ctk-sizegrip::before{content:"";width:44px;height:3px;border-radius:999px;background:var(--dsw-alias-label-tertiary,#8b8f95);opacity:.28;transition:opacity .12s}',
 			'.ctk-sizegrip:hover::before,.ctk-sizegrip[data-active="true"]::before,.ctk-sizegrip:focus-visible::before{opacity:.85}',
@@ -1921,16 +2276,46 @@ window.__ModuleLoader__.load({
 					if (event.defaultPrevented || event.isComposing) return;
 					const key = typeof event.key === "string" ? event.key.toLowerCase() : "";
 					if (key !== "f") return;
-					if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
+					if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
 					if (!getSettings().search) return;
 					if (mounted === 0) return;
 					if (document.querySelector('[role="dialog"][aria-modal="true"], [role="menu"]') !== null) return;
 					event.preventDefault();
-					window.dispatchEvent(new CustomEvent(FIND_EVENT_OPEN));
+					// Ctrl+F 搜索当前会话；Ctrl+Shift+F 搜索全部会话
+					window.dispatchEvent(
+						new CustomEvent(FIND_EVENT_OPEN, {
+							detail: { mode: event.shiftKey ? "global" : "session" },
+						}),
+					);
 				};
 				window.addEventListener("keydown", onKeyDown, true);
 				return () => window.removeEventListener("keydown", onKeyDown, true);
 			}, "conversation-toolkit: Ctrl+F");
+
+			// 全局搜索：宿主会话搜索服务 + 会话列表（标题）+ 打开会话
+			ctx.inject(["sessions"], (scope) => {
+				scope.effect(() => {
+					const service = scope.sessions;
+					if (service === undefined || service === null) return undefined;
+					sessionSearchService = (query, signal) => service.search(query, signal);
+					sessionListSource = service.list !== undefined ? service.list : null;
+					return () => {
+						sessionSearchService = null;
+						sessionListSource = null;
+					};
+				}, "conversation-toolkit: session search");
+			});
+
+			ctx.inject(["uiWorkspace"], (scope) => {
+				scope.effect(() => {
+					const service = scope.uiWorkspace;
+					if (service === undefined || service === null) return undefined;
+					sessionOpener = (sessionId) => service.openSession(sessionId);
+					return () => {
+						sessionOpener = null;
+					};
+				}, "conversation-toolkit: open session");
+			});
 
 			// 功能四：包住宿主 `@` 源的候选，让会话候选也吃模糊匹配
 			ctx.inject(["inputTriggers"], (scope) => {

@@ -265,11 +265,42 @@ async function runDomSuite() {
 
 	const dictionaries = {};
 	const slots = {};
+	// 假 sessions / uiWorkspace：全局搜索用
+	const openedSessions = [];
+	const searchCalls = [];
+	let pendingSearchResolve = null;
+	const sessionsFake = {
+		list: {
+			getSnapshot: () => ({
+				ids: ["session-1", "session-2"],
+				byId: {
+					"session-1": { displayTitle: "当前会话（测试）" },
+					"session-2": { displayTitle: "另一个会话：发布记录" },
+				},
+				phase: "ready",
+				projectionsBySession: {},
+			}),
+			subscribe: () => () => {},
+		},
+		search(query, signal) {
+			searchCalls.push({ query, signal });
+			return new Promise((resolve) => {
+				pendingSearchResolve = resolve;
+			});
+		},
+	};
+	const uiWorkspaceFake = {
+		openSession(sessionId) {
+			openedSessions.push(sessionId);
+		},
+	};
 	const ctx = {
 		inject(deps, callback) {
 			return callback({
 				inputTriggers,
 				configForms,
+				sessions: sessionsFake,
+				uiWorkspace: uiWorkspaceFake,
 				effect(fn) {
 					const disposer = fn();
 					return typeof disposer === "function" ? disposer : () => {};
@@ -351,9 +382,14 @@ async function runDomSuite() {
 	const headerInject = slots["conversation.session.header.utilities"].config.inject();
 	let presence = 0;
 	let historyLoaded = 0;
+	let loadOlderGate = null;
 	const inputActions = {
 		async loadOlder() {
 			historyLoaded += 1;
+			if (loadOlderGate !== null) {
+				await loadOlderGate;
+				return;
+			}
 			if (historyLoaded > 1) return;
 			const flow = document.querySelector("[data-chat-flow]");
 			const added = document.createElement("div");
@@ -368,6 +404,7 @@ async function runDomSuite() {
 		React.createElement(slots["conversation.session.header.utilities"].component, {
 			t,
 			...headerInject,
+			sessionId: "session-1",
 			inputActions,
 			trackPresence: (on) => {
 				presence += on ? 1 : -1;
@@ -818,6 +855,115 @@ async function runDomSuite() {
 	);
 	root2.unmount();
 	host2.remove();
+
+	console.log("# T. 搜索中… 与全局搜索");
+	const setInputValue = (node, value) => {
+		const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
+		setter.call(node, value);
+		node.dispatchEvent(new window.Event("input", { bubbles: true }));
+	};
+
+	window.dispatchEvent(
+		new window.KeyboardEvent("keydown", { key: "f", ctrlKey: true, bubbles: true, cancelable: true }),
+	);
+	await tick(80);
+	const localPanel = document.querySelector("body > .ctk-panel");
+	check("ctrl+f opens the panel", localPanel !== null);
+	check(
+		"local mode chip",
+		localPanel.querySelector(".ctk-mode")?.textContent === "当前会话",
+		localPanel.querySelector(".ctk-mode")?.textContent,
+	);
+	const localInput = localPanel.querySelector(".ctk-input");
+	setInputValue(localInput, "输入框高度");
+	await tick(30);
+	check("searching row appears during the debounce", localPanel.querySelector(".ctk-searching") !== null);
+	await tick(320);
+	check("searching row goes away after the scan", localPanel.querySelector(".ctk-searching") === null);
+	check(
+		"local results still render",
+		localPanel.querySelectorAll(".ctk-row").length > 0,
+		"rows=" + localPanel.querySelectorAll(".ctk-row").length,
+	);
+
+	// 0 结果触发历史翻页时，也要一直显示「搜索中…」
+	let releaseGate = () => {};
+	loadOlderGate = new Promise((resolve) => {
+		releaseGate = resolve;
+	});
+	const beforeLoads = historyLoaded;
+	setInputValue(localInput, "绝对不存在的词");
+	await tick(600);
+	check("paging started for the empty query", historyLoaded > beforeLoads, "loads=" + historyLoaded);
+	check("searching row during history paging", localPanel.querySelector(".ctk-searching") !== null);
+	releaseGate();
+	loadOlderGate = null;
+	await tick(500);
+	check("searching row gone after paging", localPanel.querySelector(".ctk-searching") === null);
+
+	localInput.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+	await tick(60);
+	check("local panel closed", document.querySelector("body > .ctk-panel") === null);
+
+	window.dispatchEvent(
+		new window.KeyboardEvent("keydown", {
+			key: "f",
+			ctrlKey: true,
+			shiftKey: true,
+			bubbles: true,
+			cancelable: true,
+		}),
+	);
+	await tick(80);
+	const globalPanel = document.querySelector("body > .ctk-panel");
+	check("ctrl+shift+f opens the panel", globalPanel !== null);
+	check(
+		"global mode chip",
+		globalPanel.querySelector(".ctk-mode")?.textContent === "全部会话",
+		globalPanel.querySelector(".ctk-mode")?.textContent,
+	);
+	const globalInput = globalPanel.querySelector(".ctk-input");
+	setInputValue(globalInput, "发布记录");
+	await tick(60);
+	check("searching row shows before the global request", globalPanel.querySelector(".ctk-searching") !== null);
+	await tick(320);
+	check(
+		"host search called once with the query",
+		searchCalls.length === 1 && searchCalls[0].query === "发布记录",
+		JSON.stringify(searchCalls.map((call) => call.query)),
+	);
+	pendingSearchResolve({
+		ok: true,
+		value: {
+			items: [{ sessionId: "session-2", snippet: "另一条消息里提到 发布记录 这个词" }],
+			hasMore: true,
+		},
+	});
+	await tick(80);
+	const globalRow = globalPanel.querySelector(".ctk-row");
+	check(
+		"global row shows the session title",
+		globalRow !== null && globalRow.textContent.includes("另一个会话"),
+		globalRow && globalRow.textContent,
+	);
+	check("searching row gone after the global result", globalPanel.querySelector(".ctk-searching") === null);
+	check("more-results hint", globalPanel.textContent.includes("还有更多结果"));
+	globalRow.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+	await tick(40);
+	check("clicking a result opens that session", openedSessions[0] === "session-2", JSON.stringify(openedSessions));
+
+	window.dispatchEvent(
+		new window.KeyboardEvent("keydown", { key: "f", ctrlKey: true, bubbles: true, cancelable: true }),
+	);
+	await tick(80);
+	const reopened = document.querySelector("body > .ctk-panel");
+	check(
+		"ctrl+f switches back to local mode",
+		reopened !== null && reopened.querySelector(".ctk-mode").textContent === "当前会话",
+		reopened && reopened.querySelector(".ctk-mode").textContent,
+	);
+	reopened.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+	await tick(40);
 
 	headerRoot.unmount();
 	gripRoot.unmount();
