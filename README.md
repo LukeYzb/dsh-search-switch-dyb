@@ -99,7 +99,7 @@ dsh plugin --profile web add dsh-search-switch-dyb --registry https://registry.n
 本机/源码安装（发布分支以 `link:` 方式接入）：
 
 ```bash
-git clone --branch main git@codehub.devcloud.cn-north-4.huaweicloud.com:b4473ce753cd4612a33af528532fd6c3/dsh-search-switch-dyb.git
+git clone --branch main https://github.com/LukeYzb/dsh-search-switch-dyb.git
 cd dsh-search-switch-dyb
 dsh plugin --profile web add "$PWD" --registry https://registry.npmjs.org
 node scripts/dev-link.mjs        # 让宿主半边与测试解析 @deepseek-ai/schemastery

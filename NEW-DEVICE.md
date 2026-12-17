@@ -1,7 +1,7 @@
 # macOS 设备接入清单
 
 > 面向新 macOS 设备（或重装系统后）接续开发。Windows 设备的日常流程见 [PUBLISH.md](./PUBLISH.md)。
-> 仓库：`git@codehub.devcloud.cn-north-4.huaweicloud.com:b4473ce753cd4612a33af528532fd6c3/dsh-search-switch-dyb.git`
+> 仓库：`https://github.com/LukeYzb/dsh-search-switch-dyb`
 
 ## 0. 本机基线
 
@@ -28,23 +28,23 @@
 ## 2. SSH 密钥（每台设备自己生成，不拷私钥）
 
 ```bash
-ssh-keygen -t ed25519 -C "dsh-search-switch-dyb@mac" -f ~/.ssh/id_ed25519_codearts
-cat ~/.ssh/id_ed25519_codearts.pub
+ssh-keygen -t ed25519 -C "dsh-search-switch-dyb@mac" -f ~/.ssh/id_ed25519_github
+cat ~/.ssh/id_ed25519_github.pub
 ```
 
-把输出的 `ssh-ed25519 AAAA…` 加到 CodeArts：代码托管列表页 → 右上角昵称 → **个人设置 > 代码托管 > SSH 密钥管理** → 添加 SSH 密钥。
+把输出的 `ssh-ed25519 AAAA…` 加到 GitHub：右上角头像 → **Settings → SSH and GPG keys → New SSH key**。
 
 `~/.ssh/config` 追加（已有就跳过）：
 
 ```
-Host codehub.devcloud.cn-north-4.huaweicloud.com
-  HostName codehub.devcloud.cn-north-4.huaweicloud.com
+Host github.com
+  HostName github.com
   User git
-  IdentityFile ~/.ssh/id_ed25519_codearts
+  IdentityFile ~/.ssh/id_ed25519_github
   IdentitiesOnly yes
 ```
 
-首次连接问 `Are you sure you want to continue connecting?` 输 `yes`。用 `ssh -T git@codehub.devcloud.cn-north-4.huaweicloud.com` 自检，看到 `Welcome to CodeArts Repo` 即可。
+首次连接问 `Are you sure you want to continue connecting?` 输 `yes`。用 `ssh -T git@github.com` 自检（看到 `Hi <用户名>! You've successfully authenticated` 即可）。
 
 ## 3. 克隆
 
@@ -52,7 +52,7 @@ Host codehub.devcloud.cn-north-4.huaweicloud.com
 mkdir -p ~/Desktop/dsh-plugins
 cd ~/Desktop/dsh-plugins
 # 普通安装 / 发布：main；开发 / 验证：0.1.0（win、mac 通用）
-git clone --branch 0.1.0 git@codehub.devcloud.cn-north-4.huaweicloud.com:b4473ce753cd4612a33af528532fd6c3/dsh-search-switch-dyb.git
+git clone --branch 0.1.0 git@github.com:LukeYzb/dsh-search-switch-dyb.git
 cd dsh-search-switch-dyb
 ```
 

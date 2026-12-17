@@ -17,7 +17,7 @@
 
 ## 0. 代码仓库（已完成）
 
-仓库已建好并推送过：`git@codehub.devcloud.cn-north-4.huaweicloud.com:b4473ce753cd4612a33af528532fd6c3/dsh-search-switch-dyb.git`（华为 CodeHub，默认分支 `main` 是发布分支；`0.1.0` 是 win / mac 兼容代码分支，验证后合入 `main`）。`package.json` 的 `homepage` / `repository` / `bugs` 已指向它，`LICENSE` 署名是 `yuzhibin`。
+仓库已建好：`https://github.com/LukeYzb/dsh-search-switch-dyb`（公开 GitHub 仓库；默认分支 `main` 是发布分支；`0.1.0` 是 win / mac 兼容代码分支，验证后合入 `main`）。`package.json` 的 `homepage` / `repository` / `bugs` 已指向它，`LICENSE` 署名是 `yuzhibin`。旧 CodeHub 仓库（`dsh-conversation-toolkit-dyb`）只作内部备份。
 
 发布包一律从 `main` 分支打包；设备分支功能成熟后合入 `main`，合入即视为可发布。
 
@@ -97,27 +97,36 @@ scripts/publish.sh
 - 非 scoped 包默认就是 public，`--access public` 可以不加；
 - 发布不可撤销（24 小时内可 `npm unpublish` 一次，之后只能发新版本）。
 
-## 3. 代码仓库（已完成，CodeHub）
+## 3. 代码仓库（GitHub）
 
-`main` 是 CodeHub 上的默认分支兼发布分支；`0.1.0` 是 win / mac 兼容代码分支（见第 0 节）。剩下要做的是**收录前提**：华为 CodeHub 仓库没有 GitHub topic，生态目录站（`awesome-dsh-plugin` 的 `dsh-plugin` topic 扫描、dshfind/dshbase 等）目前只认 GitHub。所以要在生态里被发现，还是需要一份 GitHub 镜像仓库：
+GitHub 公开仓库：`https://github.com/LukeYzb/dsh-search-switch-dyb`。
+
+`main` 是默认分支兼发布分支；`0.1.0` 是 win / mac 兼容代码分支（见第 0 节）。**收录前提**：仓库公开、创建满 1 天、带 `dsh-plugin` topic、有 `dsh.bundle`（已满足；topic 在 GitHub 仓库 Settings → Topics 里加）。
 
 ```powershell
-git remote add github https://github.com/<OWNER>/dsh-search-switch-dyb.git
+git remote add github https://github.com/LukeYzb/dsh-search-switch-dyb.git
 git push github main
 git push github 0.1.0
 ```
 
-`main` 供目录站 / npm 生态查看代码；`0.1.0` 可选镜像。然后给 GitHub 仓库加 topic：**`dsh-plugin`**（生态雷达靠它扫）。
-
-不用镜像、只自己用 / 内部分发的话，CodeHub 这份就够了（`dsh plugin add git+ssh://…` 也能装）。
+`main` 供目录站 / npm 生态查看代码；`0.1.0` 可选镜像。`dsh-plugin` topic 必须加（生态雷达靠它扫）。
 
 ## 4. 怎么被搜到
 
 DSH 没有官方商店，「发现」有两条路：
 
-1. **目录/索引站**：`awesome-dsh-plugin` 的 `index.json`（也是插件页「发现 → 索引源」可以加的那个源，`https://cdn.jsdelivr.net/npm/dsh-plugin-catalog/index.json`）由 GitHub topic `dsh-plugin` 自动扫描生成；dshfind / dshbase / dsh-plugins.tech 这些目录站也是抓 topic 和 npm。
-2. **人工收录 PR**：给 awesome-dsh-plugin 提 PR，硬性要求是——公开仓库、仓库创建满 1 天、带 `dsh-plugin` topic、包里有 `dsh.bundle.patch`、README 描述和代码一致。我们这几项都满足（只差仓库和时间）。
-3. **npm 搜索**：`keywords` 里已经放了 `dsh-plugin`、`dsh`、`deepseek-harness`，搜「dsh conversation」能命中。
+1. **目录/索引站**：`awesome-dsh-plugin` 的目录数据（插件页「发现 → 索引源」可加的源）由 GitHub topic `dsh-plugin` 扫描；dshfind / dshbase / dsh-plugins.tech 这些目录站也是抓 topic 和 npm。
+2. **人工收录 PR（当前流程）**：给 `awesome-dsh-plugin/awesome-dsh-plugin` 提一个 PR，只新增一个文件 `data/plugins/LukeYzb__dsh-search-switch-dyb.yml`：
+   ```yaml
+   url: https://github.com/LukeYzb/dsh-search-switch-dyb
+   name: LukeYzb/dsh-search-switch-dyb
+   category: ui
+   description:
+     en: Four switchable conversation UI tweaks for DeepSeek Harness: find in the current session, fuzzy @ candidates, drag the composer height, and left-aligned decision buttons.
+     zh: 四个可单独开关的对话界面修正：当前会话搜索、@ 候选模糊匹配、拖动输入框高度、确认按钮靠左。
+   ```
+   CI 自动检查：文件名必须由 `url` 推出（`owner__repo.yml`）、`url` 必须是 github.com、`category` 合法、`description.en` 必填单行、仓库声明 `dsh.bundle`、**仓库创建满 1 天**。不要手改 README，不要写 `npm:` 字段（npm 映射自动采集）。一个 PR 最多 3 条。可选 `icon:`（GitHub 托管的 PNG/JPG/WebP，**不收 SVG**）。
+3. **npm 搜索**：`keywords` 里已有 `dsh-plugin`、`dsh`、`deepseek-harness`。
 
 不建议做的：刷星、重复发同功能包。目录站有自动化审计，重复提交会掉可信度。
 

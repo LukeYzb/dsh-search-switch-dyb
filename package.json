@@ -17,13 +17,13 @@
     "approval",
     "ui"
   ],
-  "homepage": "https://devcloud.cn-north-4.huaweicloud.com/codehub/3123158/home",
+  "homepage": "https://github.com/LukeYzb/dsh-search-switch-dyb",
   "repository": {
     "type": "git",
-    "url": "git+ssh://git@codehub.devcloud.cn-north-4.huaweicloud.com/b4473ce753cd4612a33af528532fd6c3/dsh-search-switch-dyb.git"
+    "url": "git+https://github.com/LukeYzb/dsh-search-switch-dyb.git"
   },
   "bugs": {
-    "url": "https://devcloud.cn-north-4.huaweicloud.com/codehub/3123158/home"
+    "url": "https://github.com/LukeYzb/dsh-search-switch-dyb/issues"
   },
   "icon": "icon.svg",
   "engines": {
