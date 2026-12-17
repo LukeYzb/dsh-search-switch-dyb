@@ -278,6 +278,9 @@ window.__ModuleLoader__.load({
 			"global.more": "还有更多结果，输入更精确的关键词试试。",
 			"global.error": "全局搜索失败",
 			"global.unavailable": "全局搜索不可用：宿主没有提供会话搜索服务。",
+			"global.disabled":
+				"这个 DSH 部署没有开启会话全文索引，目前只能按会话标题匹配。要搜消息内容，请在 profile 的 cordis.patch.yml 里把 session-query-sqlite 的 openAt 改成 first-search（见 README）。",
+			"global.titleNone": "没有标题匹配的会话。",
 			"role.user": "你",
 			"role.assistant": "助手",
 			"role.tool": "工具",
@@ -323,6 +326,9 @@ window.__ModuleLoader__.load({
 			"global.more": "还有更多结果，输入更精确的关键词试试。",
 			"global.error": "全局搜索失败",
 			"global.unavailable": "全局搜索不可用：宿主没有提供会话搜索服务。",
+			"global.disabled":
+				"这个 DSH 部署没有开启会话全文索引，目前只能按会话标题匹配。要搜消息内容，请在 profile 的 cordis.patch.yml 里把 session-query-sqlite 的 openAt 改成 first-search（见 README）。",
+			"global.titleNone": "没有标题匹配的会话。",
 			"role.user": "你",
 			"role.assistant": "助手",
 			"role.tool": "工具",
@@ -372,6 +378,9 @@ window.__ModuleLoader__.load({
 			"global.more": "More results exist — try a more specific phrase.",
 			"global.error": "Global search failed",
 			"global.unavailable": "Global search unavailable: the host exposes no session search.",
+			"global.disabled":
+				"This DSH deployment has the session full-text index disabled, so only chat titles can match. To search message content, set session-query-sqlite openAt to first-search in the profile's cordis.patch.yml (see README).",
+			"global.titleNone": "No chat titles match.",
 			"count.none": "No results",
 			"role.user": "You",
 			"role.assistant": "Assistant",
@@ -983,6 +992,20 @@ window.__ModuleLoader__.load({
 			return parts;
 		}
 
+		/** 把宿主会话搜索的失败转成可读信息；部署把全文索引关掉时标记 disabled。 */
+		function describeSessionSearchError(error, t) {
+			const raw =
+				error !== null && error !== undefined && typeof error.message === "string"
+					? error.message
+					: error === null || error === undefined
+						? ""
+						: String(error);
+			if (/search is disabled|SESSION_QUERY_SEARCH_DISABLED|openAt/i.test(raw)) {
+				return { disabled: true, message: t("global.disabled") };
+			}
+			return { disabled: false, message: raw !== "" ? raw : t("global.error") };
+		}
+
 		function FindPanel(props) {
 			const t = React.useMemo(() => translator(props.bind), [props.bind]);
 			const settings = useSettings();
@@ -1002,6 +1025,7 @@ window.__ModuleLoader__.load({
 			const [globalRows, setGlobalRows] = React.useState([]);
 			const [globalMore, setGlobalMore] = React.useState(false);
 			const [globalError, setGlobalError] = React.useState("");
+			const [titleOnly, setTitleOnly] = React.useState(false);
 			const modeRef = React.useRef(mode);
 			const searchSeqRef = React.useRef(0);
 			const requestSeq = props.request !== undefined ? props.request.seq : 0;
@@ -1184,14 +1208,16 @@ window.__ModuleLoader__.load({
 				if (text === "") {
 					setGlobalRows([]);
 					setGlobalMore(false);
+					setTitleOnly(false);
 					setBusy(false);
 					return undefined;
 				}
 				const perform = props.searchSessions;
 				if (typeof perform !== "function") {
+					// 宿主没给搜索服务：退回按标题匹配
 					setGlobalRows([]);
 					setGlobalMore(false);
-					setGlobalError(t("global.unavailable"));
+					setTitleOnly(true);
 					setBusy(false);
 					return undefined;
 				}
@@ -1213,27 +1239,26 @@ window.__ModuleLoader__.load({
 								setGlobalRows(Array.isArray(value.items) ? value.items : []);
 								setGlobalMore(value.hasMore === true);
 								setGlobalError("");
+								setTitleOnly(false);
 							} else {
+								const failure = describeSessionSearchError(
+									result !== null && result !== undefined ? result.error : null,
+									t,
+								);
 								setGlobalRows([]);
 								setGlobalMore(false);
-								setGlobalError(
-									result !== null &&
-										result !== undefined &&
-										result.error !== undefined &&
-										result.error !== null
-										? String(result.error.message ?? t("global.error"))
-										: t("global.error"),
-								);
+								setTitleOnly(failure.disabled);
+								setGlobalError(failure.disabled ? "" : failure.message);
 							}
 							setBusy(false);
 						})
 						.catch((error) => {
 							if (controller.signal.aborted) return;
+							const failure = describeSessionSearchError(error, t);
 							setGlobalRows([]);
 							setGlobalMore(false);
-							setGlobalError(
-								String(error !== null && error !== undefined && error.message ? error.message : t("global.error")),
-							);
+							setTitleOnly(failure.disabled);
+							setGlobalError(failure.disabled ? "" : failure.message);
 							setBusy(false);
 						});
 				}, 260);
@@ -1242,6 +1267,38 @@ window.__ModuleLoader__.load({
 					controller.abort();
 				};
 			}, [mode, query, props.searchSessions, applyResults, setBusy, t]);
+
+			// 全文索引被关时，用会话列表的标题 / 路径做本地匹配（搜索仍然有结果可用）
+			const titleMatches = React.useMemo(() => {
+				if (titleOnly === false) return [];
+				const text = query.trim().toLowerCase();
+				if (text === "") return [];
+				const tokens = text.split(/\s+/).filter(Boolean);
+				const snapshot = sessionsState;
+				const rows =
+					snapshot !== null && snapshot !== undefined && snapshot.byId !== undefined
+						? snapshot.byId
+						: null;
+				if (rows === null) return [];
+				const ids = Array.isArray(snapshot.ids) ? snapshot.ids : Object.keys(rows);
+				const out = [];
+				for (const id of ids) {
+					const row = rows[id];
+					if (row === null || row === undefined) continue;
+					const haystack = [row.displayTitle, row.title, row.cwd]
+						.filter((part) => typeof part === "string" && part !== "")
+						.join("\n")
+						.toLowerCase();
+					if (!tokens.every((token) => haystack.includes(token))) continue;
+					out.push({
+						sessionId: id,
+						updatedAt: typeof row.updatedAt === "number" ? row.updatedAt : 0,
+						cwd: typeof row.cwd === "string" ? row.cwd : "",
+					});
+				}
+				out.sort((left, right) => right.updatedAt - left.updatedAt);
+				return out.slice(0, 50);
+			}, [titleOnly, query, sessionsState]);
 
 			// 模糊匹配开关变了就重算（开关在设置页，面板可能开着）
 			React.useEffect(() => {
@@ -1350,6 +1407,46 @@ window.__ModuleLoader__.load({
 			if (mode === "global") {
 				if (query.trim() === "") {
 					body = [h("div", { className: "ctk-hint", key: "global-hint" }, t("global.hint"))];
+				} else if (titleOnly) {
+					const notice = h(
+						"div",
+						{ className: "ctk-hint ctk-notice", key: "global-disabled" },
+						t("global.disabled"),
+					);
+					if (titleMatches.length === 0) {
+						body = [
+							notice,
+							h("div", { className: "ctk-hint", key: "global-title-empty" }, t("global.titleNone")),
+						];
+					} else {
+						body = [notice];
+						for (const item of titleMatches) {
+							body.push(
+								h(
+									"button",
+									{
+										type: "button",
+										key: "title-" + String(item.sessionId),
+										className: "ctk-row",
+										role: "option",
+										onClick: () => openGlobalResult(item),
+									},
+									h(
+										"span",
+										{ className: "ctk-meta" },
+										h(
+											"span",
+											{ className: "ctk-tag tone-session", key: "session" },
+											sessionTitleOf(sessionsState, item.sessionId),
+										),
+									),
+									item.cwd !== ""
+										? h("span", { className: "ctk-snippet" }, ...markQuery(item.cwd, query))
+										: null,
+								),
+							);
+						}
+					}
 				} else if (globalError !== "") {
 					body = [h("div", { className: "ctk-hint", key: "global-error" }, globalError)];
 				} else if (globalRows.length === 0) {
@@ -1422,12 +1519,13 @@ window.__ModuleLoader__.load({
 			let countText = "";
 			if (query.trim() !== "") {
 				if (mode === "global") {
+					const count = titleOnly ? titleMatches.length : globalRows.length;
 					countText =
-						globalRows.length === 0
+						count === 0
 							? searching
 								? ""
 								: t("count.none")
-							: String(globalRows.length) + (globalMore ? "+" : "");
+							: String(count) + (titleOnly ? "" : globalMore ? "+" : "");
 				} else {
 					countText =
 						total === 0
@@ -2129,6 +2227,7 @@ window.__ModuleLoader__.load({
 			".ctk-iconbtn:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#4c8dff);outline-offset:0}",
 			".ctk-list{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding:4px}",
 			".ctk-hint{padding:12px 10px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary,#8b8f95)}",
+			".ctk-notice{padding:8px 10px;margin:2px 2px 6px;border-radius:8px;border:1px solid rgba(255,196,0,.28);background:rgba(255,196,0,.10);color:var(--dsw-alias-label-secondary,#b6bac0)}",
 			".ctk-row{display:flex;flex-direction:column;gap:2px;width:100%;padding:6px 8px;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}",
 			".ctk-row:hover{background:var(--dsw-alias-bg-layer-2,rgba(255,255,255,.06))}",
 			'.ctk-row[data-current="true"]{background:rgba(120,150,255,.16);background:color-mix(in srgb,var(--dsw-alias-state-business-primary,#4c8dff) 20%,transparent)}',

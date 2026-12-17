@@ -269,6 +269,7 @@ async function runDomSuite() {
 	const openedSessions = [];
 	const searchCalls = [];
 	let pendingSearchResolve = null;
+	let searchDisabled = false;
 	const sessionsFake = {
 		list: {
 			getSnapshot: () => ({
@@ -284,6 +285,16 @@ async function runDomSuite() {
 		},
 		search(query, signal) {
 			searchCalls.push({ query, signal });
+			if (searchDisabled === true) {
+				return Promise.resolve({
+					ok: false,
+					error: {
+						code: "gateway/internal",
+						message:
+							'session search failed: SessionQueryError: session search is disabled: this deployment configures the session-query index with openAt "never"',
+					},
+				});
+			}
 			return new Promise((resolve) => {
 				pendingSearchResolve = resolve;
 			});
@@ -964,6 +975,38 @@ async function runDomSuite() {
 	);
 	reopened.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
 	await tick(40);
+
+	// 宿主全文索引被关闭（openAt: never）：给出可读提示，并退回按标题匹配
+	searchDisabled = true;
+	window.dispatchEvent(
+		new window.KeyboardEvent("keydown", {
+			key: "f",
+			ctrlKey: true,
+			shiftKey: true,
+			bubbles: true,
+			cancelable: true,
+		}),
+	);
+	await tick(80);
+	const disabledPanel = document.querySelector("body > .ctk-panel");
+	const disabledInput = disabledPanel.querySelector(".ctk-input");
+	setInputValue(disabledInput, "发布记录");
+	await tick(520);
+	check(
+		"disabled index shows a friendly notice",
+		disabledPanel.textContent.includes("没有开启会话全文索引"),
+		disabledPanel.textContent.slice(0, 120),
+	);
+	check("raw host error is not shown", !disabledPanel.textContent.includes("SessionQueryError"));
+	const titleRow = disabledPanel.querySelector(".ctk-row");
+	check(
+		"title fallback lists the matching chat",
+		titleRow !== null && titleRow.textContent.includes("另一个会话"),
+		titleRow && titleRow.textContent,
+	);
+	disabledPanel.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+	await tick(40);
+	searchDisabled = false;
 
 	headerRoot.unmount();
 	gripRoot.unmount();
