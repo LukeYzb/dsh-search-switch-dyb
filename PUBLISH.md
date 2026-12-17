@@ -122,8 +122,8 @@ DSH 没有官方商店，「发现」有两条路：
    name: LukeYzb/dsh-search-switch-dyb
    category: ui
    description:
-     en: Four switchable conversation UI tweaks for DeepSeek Harness: find in the current session, fuzzy @ candidates, drag the composer height, and left-aligned decision buttons.
-     zh: 四个可单独开关的对话界面修正：当前会话搜索、@ 候选模糊匹配、拖动输入框高度、确认按钮靠左。
+     en: 'Four switchable conversation UI tweaks for DeepSeek Harness: find in the current session, fuzzy @ candidates, drag the composer height, and left-aligned decision buttons.'
+     zh: '四个可单独开关的对话界面修正：当前会话搜索、@ 候选模糊匹配、拖动输入框高度、确认按钮靠左。'
    ```
    CI 自动检查：文件名必须由 `url` 推出（`owner__repo.yml`）、`url` 必须是 github.com、`category` 合法、`description.en` 必填单行、仓库声明 `dsh.bundle`、**仓库创建满 1 天**。不要手改 README，不要写 `npm:` 字段（npm 映射自动采集）。一个 PR 最多 3 条。可选 `icon:`（GitHub 托管的 PNG/JPG/WebP，**不收 SVG**）。
 3. **npm 搜索**：`keywords` 里已有 `dsh-plugin`、`dsh`、`deepseek-harness`。
