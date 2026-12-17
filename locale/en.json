@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "dsh-search-switch-dyb",
-    "description": "Four switchable tweaks in one plugin: find in the current session, fuzzy @ candidates, drag the composer height, and move decision buttons to the left."
+    "description": "Switchable conversation UI tweaks for DeepSeek Harness: in-chat and cross-chat search (title/content scope, case, whole word, regex, recent searches), fuzzy @ candidates, draggable composer height, pinned plugin switches, and left-aligned decision buttons."
   }
 }
