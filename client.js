@@ -187,6 +187,7 @@ window.__ModuleLoader__.load({
 		 */
 		function connectHostSettings(ctx) {
 			if (ctx.configForms === undefined || ctx.configForms === null) return;
+			configFormsApi = ctx.configForms;
 			let form;
 			try {
 				form = ctx.configForms.get(ENTRY_ID);
@@ -243,12 +244,184 @@ window.__ModuleLoader__.load({
 		}
 
 		// ============================================================
+		// 操控开关：把别的插件 Config 里已有的 boolean 开关挂到这里
+		// ============================================================
+		const PINS_KEY = "dsh.conversation-toolkit:pins";
+		const PINS_COLLAPSED_KEY = "dsh.conversation-toolkit:pins-collapsed";
+		const AI_SWITCH_ROUTE = "/plugins/conversation-toolkit-dyb/ai-switch";
+		/** 宿主 configForms 服务（连上宿主配置时赋值）。 */
+		let configFormsApi = null;
+		/** 宿主 locale 运行时：AI 请求要带上当前界面语言。 */
+		let localeRuntime = null;
+
+		function readPinnedSwitches() {
+			try {
+				const raw = window.localStorage.getItem(PINS_KEY);
+				if (raw === null) return [];
+				const parsed = JSON.parse(raw);
+				if (!Array.isArray(parsed)) return [];
+				const out = [];
+				for (const item of parsed) {
+					if (item === null || typeof item !== "object") continue;
+					if (typeof item.ns !== "string" || typeof item.key !== "string") continue;
+					if (item.ns === "" || item.key === "") continue;
+					if (out.some((entry) => entry.ns === item.ns && entry.key === item.key)) continue;
+					out.push({ ns: item.ns, key: item.key });
+				}
+				return out;
+			} catch (error) {
+				return [];
+			}
+		}
+
+		function writePinnedSwitches(items) {
+			try {
+				window.localStorage.setItem(PINS_KEY, JSON.stringify(items));
+			} catch (error) {
+				/* 只保留本次页面内的效果 */
+			}
+		}
+
+		let pinnedSwitches = readPinnedSwitches();
+		const pinnedListeners = new Set();
+
+		function getPinnedSwitches() {
+			return pinnedSwitches;
+		}
+
+		function subscribePinnedSwitches(listener) {
+			pinnedListeners.add(listener);
+			return () => pinnedListeners.delete(listener);
+		}
+
+		function setPinnedSwitches(next) {
+			pinnedSwitches = next;
+			writePinnedSwitches(next);
+			for (const listener of [...pinnedListeners]) listener();
+		}
+
+		function pinSwitch(ns, key) {
+			if (pinnedSwitches.some((entry) => entry.ns === ns && entry.key === key)) return;
+			setPinnedSwitches([...pinnedSwitches, { ns, key }]);
+		}
+
+		function unpinSwitch(ns, key) {
+			setPinnedSwitches(pinnedSwitches.filter((entry) => !(entry.ns === ns && entry.key === key)));
+		}
+
+		function readPinsCollapsed() {
+			try {
+				return window.localStorage.getItem(PINS_COLLAPSED_KEY) === "1";
+			} catch (error) {
+				return false;
+			}
+		}
+
+		function writePinsCollapsed(collapsed) {
+			try {
+				window.localStorage.setItem(PINS_COLLAPSED_KEY, collapsed ? "1" : "0");
+			} catch (error) {
+				/* 忽略 */
+			}
+		}
+
+		/** 当前界面语言 id（zh/en），取不到按中文。 */
+		function currentLocaleId() {
+			try {
+				if (localeRuntime !== null && typeof localeRuntime.getSnapshot === "function") {
+					const snapshot = localeRuntime.getSnapshot();
+					if (snapshot !== null && snapshot !== undefined && typeof snapshot.active === "string") return snapshot.active;
+				}
+			} catch (error) {
+				/* 忽略 */
+			}
+			return "zh";
+		}
+
+		/**
+		 * 从 schemastery 序列化 schema 里取顶层 boolean 字段。
+		 * 序列化格式：`{ uid, refs: { [id]: { type, meta: { description, volatile }, dict } } }`；
+		 * 也兼容直接拿着节点（dict 里是节点本身）的情况。
+		 */
+		function readBooleanFields(serialized) {
+			const out = [];
+			if (serialized === null || typeof serialized !== "object") return out;
+			const refs =
+				serialized.refs !== undefined && serialized.refs !== null && typeof serialized.refs === "object"
+					? serialized.refs
+					: null;
+			const root =
+				refs !== null && serialized.uid !== undefined && serialized.uid !== null
+					? refs[serialized.uid]
+					: serialized;
+			if (root === null || root === undefined || typeof root !== "object") return out;
+			const dict = root.dict;
+			if (dict === null || dict === undefined || typeof dict !== "object") return out;
+			for (const key of Object.keys(dict)) {
+				const raw = dict[key];
+				const node = refs !== null && typeof raw === "number" ? refs[raw] : raw;
+				if (node === null || node === undefined || typeof node !== "object" || node.type !== "boolean") continue;
+				const meta =
+					node.meta !== undefined && node.meta !== null && typeof node.meta === "object" ? node.meta : {};
+				out.push({
+					key,
+					label:
+						typeof meta.description === "string" && meta.description.trim() !== ""
+							? meta.description.trim()
+							: key,
+					volatile: meta.volatile === true,
+				});
+			}
+			return out;
+		}
+
+		/** configForms.describe() 的当前快照；不可用时 null。 */
+		function describeSnapshot() {
+			if (configFormsApi === null || configFormsApi === undefined) return null;
+			try {
+				if (typeof configFormsApi.describe !== "function") return null;
+				const face = configFormsApi.describe();
+				if (face === null || face === undefined || typeof face.getSnapshot !== "function") return null;
+				const snapshot = face.getSnapshot();
+				return snapshot !== null && snapshot !== undefined ? snapshot : null;
+			} catch (error) {
+				return null;
+			}
+		}
+
+		/**
+		 * 列出所有插件 Config 里的顶层 boolean 开关（按 label 排序）。
+		 * @returns {Array<{ns: string, key: string, label: string, volatile: boolean}>}
+		 */
+		function collectSwitchCandidates() {
+			const snapshot = describeSnapshot();
+			const view = snapshot !== null && snapshot.view !== undefined && snapshot.view !== null ? snapshot.view : null;
+			const namespaces = view !== null && Array.isArray(view.namespaces) ? view.namespaces : null;
+			if (namespaces === null) return [];
+			const out = [];
+			for (const entry of namespaces) {
+				if (entry === null || entry === undefined || typeof entry !== "object") continue;
+				if (typeof entry.ns !== "string" || entry.ns === "" || entry.ns === ENTRY_ID) continue;
+				for (const field of readBooleanFields(entry.schema)) {
+					out.push({ ns: entry.ns, key: field.key, label: field.label, volatile: field.volatile });
+				}
+			}
+			out.sort(
+				(a, b) =>
+					a.label.localeCompare(b.label) ||
+					a.ns.localeCompare(b.ns) ||
+					a.key.localeCompare(b.key),
+			);
+			return out;
+		}
+
+		// ============================================================
 		// 文案
 		// ============================================================
 		const FALLBACK = {
 			"settings.title": "dsh-conversation-toolkit-dyb",
 			"settings.nav": "搜索和布局",
-			"settings.description": "四个功能可以单独开关，改动立即生效。",
+			"settings.description": "四个内置功能可以单独开关；右上角「+」还能把别的插件已有的开关挂到这里。",
 			"settings.search": "搜索当前会话",
 			"settings.searchHint": "会话头部的放大镜按钮；Ctrl+F 搜本会话，Ctrl+Shift+F 搜全部会话",
 			"settings.fuzzy": "模糊匹配",
@@ -259,6 +432,23 @@ window.__ModuleLoader__.load({
 			"settings.actionsLeftHint": "审批、提问、计划确认卡片的按钮从右下角挪到左下角",
 			"settings.reset": "恢复默认",
 			"settings.resetHint": "四个开关全部回到默认（开）",
+			"pins.add": "添加操控开关",
+			"pins.placeholder": "输入关键词或干脆描述一下",
+			"pins.existing": "已有插件开关",
+			"pins.count": "匹配 {matched} / 共 {total}",
+			"pins.empty": "没有匹配的开关",
+			"pins.added": "已添加",
+			"pins.addedTitle": "已添加的开关",
+			"pins.remove": "移除",
+			"pins.source": "来自 {ns}",
+			"pins.needReload": "需重载插件生效",
+			"pins.unavailable": "不可用",
+			"pins.aiAsk": "没找到？让 AI 结合这句话分析一下……",
+			"pins.aiBusy": "AI 分析中……",
+			"pins.aiTitle": "AI 找到的可能可引用开关",
+			"pins.aiNone": "AI 判断没有可引用的开关：{reason}",
+			"pins.aiNoneBare": "AI 判断没有可引用的开关",
+			"pins.aiUnavailable": "AI 暂时不可用",
 			open: "搜索当前会话",
 			placeholder: "在当前会话中搜索",
 			prev: "上一个匹配",
@@ -298,7 +488,7 @@ window.__ModuleLoader__.load({
 		const ZH = {
 			"settings.title": "dsh-conversation-toolkit-dyb",
 			"settings.nav": "搜索和布局",
-			"settings.description": "四个功能可以单独开关，改动立即生效。",
+			"settings.description": "四个内置功能可以单独开关；右上角「+」还能把别的插件已有的开关挂到这里。",
 			"settings.search": "搜索当前会话",
 			"settings.searchHint": "会话头部的放大镜按钮；Ctrl+F 搜本会话，Ctrl+Shift+F 搜全部会话",
 			"settings.fuzzy": "模糊匹配",
@@ -309,6 +499,23 @@ window.__ModuleLoader__.load({
 			"settings.actionsLeftHint": "审批、提问、计划确认卡片的按钮从右下角挪到左下角",
 			"settings.reset": "恢复默认",
 			"settings.resetHint": "四个开关全部回到默认（开）",
+			"pins.add": "添加操控开关",
+			"pins.placeholder": "输入关键词或干脆描述一下",
+			"pins.existing": "已有插件开关",
+			"pins.count": "匹配 {matched} / 共 {total}",
+			"pins.empty": "没有匹配的开关",
+			"pins.added": "已添加",
+			"pins.addedTitle": "已添加的开关",
+			"pins.remove": "移除",
+			"pins.source": "来自 {ns}",
+			"pins.needReload": "需重载插件生效",
+			"pins.unavailable": "不可用",
+			"pins.aiAsk": "没找到？让 AI 结合这句话分析一下……",
+			"pins.aiBusy": "AI 分析中……",
+			"pins.aiTitle": "AI 找到的可能可引用开关",
+			"pins.aiNone": "AI 判断没有可引用的开关：{reason}",
+			"pins.aiNoneBare": "AI 判断没有可引用的开关",
+			"pins.aiUnavailable": "AI 暂时不可用",
 			open: "搜索当前会话",
 			placeholder: "在当前会话中搜索",
 			prev: "上一个匹配",
@@ -348,7 +555,7 @@ window.__ModuleLoader__.load({
 		const EN = {
 			"settings.title": "dsh-conversation-toolkit-dyb",
 			"settings.nav": "Search & Layout",
-			"settings.description": "Four switchable tweaks; changes apply immediately.",
+			"settings.description": "Toggle the four built-in tweaks; the + button pins switches that already exist in other plugins.",
 			"settings.search": "Find in this conversation",
 			"settings.searchHint": "The magnifier in the session header; Ctrl+F for this chat, Ctrl+Shift+F for all chats",
 			"settings.fuzzy": "Fuzzy matching",
@@ -362,6 +569,23 @@ window.__ModuleLoader__.load({
 				"Moves approval, question, and plan-review buttons from the bottom-right to the bottom-left",
 			"settings.reset": "Reset to defaults",
 			"settings.resetHint": "Turns all four switches back on",
+			"pins.add": "Add a switch",
+			"pins.placeholder": "Type a keyword, or just describe it",
+			"pins.existing": "Existing plugin switches",
+			"pins.count": "{matched} of {total} shown",
+			"pins.empty": "No matching switches",
+			"pins.added": "Added",
+			"pins.addedTitle": "Added switches",
+			"pins.remove": "Remove",
+			"pins.source": "From {ns}",
+			"pins.needReload": "Needs a plugin reload",
+			"pins.unavailable": "Unavailable",
+			"pins.aiAsk": "No luck? Let AI analyze this description…",
+			"pins.aiBusy": "Asking AI…",
+			"pins.aiTitle": "AI-suggested switches",
+			"pins.aiNone": "AI found no usable switch: {reason}",
+			"pins.aiNoneBare": "AI found no usable switch",
+			"pins.aiUnavailable": "AI is unavailable right now",
 			open: "Find in this conversation",
 			placeholder: "Find in this conversation",
 			prev: "Previous match",
@@ -2177,11 +2401,271 @@ window.__ModuleLoader__.load({
 		}
 
 		// ============================================================
-		// 设置行
+		// 设置分区
 		// ============================================================
+
+		/**
+		 * 「已添加的开关」里的一行：读/写来源插件 Config 的布尔字段（走 configForms）。
+		 * @param props - { t, ns, field, label, volatile }。
+		 */
+		function PinnedSwitchRow(props) {
+			const { t, ns, field, label, volatile } = props;
+			const form = React.useMemo(() => {
+				if (configFormsApi === null || configFormsApi === undefined) return null;
+				try {
+					if (typeof configFormsApi.get !== "function") return null;
+					const value = configFormsApi.get(ns);
+					return value === undefined || value === null ? null : value;
+				} catch (error) {
+					return null;
+				}
+			}, [ns]);
+			const subscribe = React.useCallback(
+				(listener) => {
+					if (form === null || typeof form.subscribe !== "function") return () => {};
+					return form.subscribe(listener);
+				},
+				[form],
+			);
+			const readSnapshot = React.useCallback(
+				() => (form === null || typeof form.getSnapshot !== "function" ? null : form.getSnapshot()),
+				[form],
+			);
+			const snapshot = React.useSyncExternalStore(subscribe, readSnapshot, readSnapshot);
+			const value =
+				snapshot !== null && snapshot !== undefined && snapshot.value !== null && snapshot.value !== undefined
+					? snapshot.value[field]
+					: undefined;
+			const ready = snapshot !== null && snapshot !== undefined && snapshot.status === "ready";
+			let hint = fill(t("pins.source"), { ns });
+			if (volatile === false) hint += " · " + t("pins.needReload");
+			if (!ready) hint += " · " + t("pins.unavailable");
+			return h(
+				"div",
+				{ className: "ctk-pin" },
+				h(
+					"div",
+					{ className: "ctk-itemText" },
+					h("div", { className: "ctk-itemLabel" }, label),
+					h("div", { className: "ctk-itemHint" }, hint),
+				),
+				h(primitives.Switch, {
+					checked: value === true,
+					label,
+					onChange: (checked) => {
+						if (form === null || typeof form.set !== "function") return;
+						try {
+							const pending = form.set(field, checked === true);
+							if (pending !== undefined && pending !== null && typeof pending.catch === "function") {
+								pending.catch(() => {});
+							}
+						} catch (error) {
+							/* 宿主拒绝时快照会回滚 */
+						}
+					},
+				}),
+				h(
+					"button",
+					{
+						type: "button",
+						className: "ctk-pinRemove",
+						title: t("pins.remove"),
+						"aria-label": t("pins.remove"),
+						onClick: () => unpinSwitch(ns, field),
+					},
+					"×",
+				),
+			);
+		}
+
 		function ToolkitSection(props) {
 			const t = React.useMemo(() => translator(props.t), [props.t]);
 			const settings = useSettings();
+			const pinned = React.useSyncExternalStore(
+				subscribePinnedSwitches,
+				getPinnedSwitches,
+				getPinnedSwitches,
+			);
+			const [catalog, setCatalog] = React.useState(() => collectSwitchCandidates());
+			const [pickerOpen, setPickerOpen] = React.useState(false);
+			const [query, setQuery] = React.useState("");
+			const [collapsed, setCollapsed] = React.useState(() => readPinsCollapsed());
+			const [ai, setAi] = React.useState({ status: "idle", query: "", items: [], reason: "" });
+			const aiAbort = React.useRef(null);
+
+			// 候选清单来自宿主 configForms.describe()；宿主刷新时跟着刷新
+			React.useEffect(() => {
+				const refresh = () => setCatalog(collectSwitchCandidates());
+				refresh();
+				if (configFormsApi === null || configFormsApi === undefined) return undefined;
+				let face = null;
+				try {
+					if (typeof configFormsApi.describe === "function") face = configFormsApi.describe();
+				} catch (error) {
+					face = null;
+				}
+				if (face === null || face === undefined) return undefined;
+				try {
+					if (typeof face.ensure === "function") {
+						const pending = face.ensure();
+						if (pending !== undefined && pending !== null && typeof pending.catch === "function") {
+							pending.catch(() => {});
+						}
+					}
+				} catch (error) {
+					/* 忽略 */
+				}
+				const off = typeof face.subscribe === "function" ? face.subscribe(refresh) : undefined;
+				return () => {
+					if (typeof off === "function") off();
+				};
+			}, []);
+
+			// 离开分区（卸载）时取消还在跑的 AI 请求
+			React.useEffect(
+				() => () => {
+					if (aiAbort.current !== null) {
+						try {
+							aiAbort.current.abort();
+						} catch (error) {
+							/* 忽略 */
+						}
+					}
+				},
+				[],
+			);
+
+			const stopAi = () => {
+				if (aiAbort.current !== null) {
+					try {
+						aiAbort.current.abort();
+					} catch (error) {
+						/* 忽略 */
+					}
+					aiAbort.current = null;
+				}
+				setAi({ status: "idle", query: "", items: [], reason: "" });
+			};
+
+			const trimmed = query.trim();
+			const tokens = trimmed.toLowerCase().split(/\s+/).filter(Boolean);
+			const scored = [];
+			for (const entry of catalog) {
+				const labelScore = fuzzyScore(entry.label, tokens);
+				const keyScore = fuzzyScore(entry.key, tokens) / 3;
+				const nsScore = fuzzyScore(entry.ns, tokens) / 4;
+				const score = tokens.length === 0 ? 1 : Math.max(labelScore, keyScore, nsScore);
+				if (score > 0) scored.push({ entry, score });
+			}
+			scored.sort(
+				(a, b) =>
+					b.score - a.score ||
+					a.entry.label.localeCompare(b.entry.label) ||
+					a.entry.ns.localeCompare(b.entry.ns) ||
+					a.entry.key.localeCompare(b.entry.key),
+			);
+			const matches = scored.map((item) => item.entry);
+			const pinnedKeys = new Set(pinned.map((entry) => entry.ns + "\u0000" + entry.key));
+			const catalogByKey = new Map(catalog.map((entry) => [entry.ns + "\u0000" + entry.key, entry]));
+
+			/** 本地 0 命中或按 Enter 时，请宿主用默认模型从候选里再找一次。 */
+			const runAi = () => {
+				const text = query.trim();
+				if (text === "") return;
+				if (typeof window.fetch !== "function") {
+					setAi({ status: "error", query: text, items: [], reason: "" });
+					return;
+				}
+				if (aiAbort.current !== null) {
+					try {
+						aiAbort.current.abort();
+					} catch (error) {
+						/* 忽略 */
+					}
+				}
+				const controller = typeof AbortController === "function" ? new AbortController() : null;
+				aiAbort.current = controller;
+				setAi({ status: "loading", query: text, items: [], reason: "" });
+				const known = new Set(catalog.map((entry) => entry.ns + "\u0000" + entry.key));
+				const options = {
+					method: "POST",
+					credentials: "same-origin",
+					headers: { "content-type": "application/json" },
+					body: JSON.stringify({
+						query: text,
+						locale: currentLocaleId() === "en" ? "en" : "zh",
+						candidates: catalog.map((entry) => ({
+							ns: entry.ns,
+							key: entry.key,
+							label: entry.label,
+							volatile: entry.volatile,
+						})),
+					}),
+				};
+				if (controller !== null) options.signal = controller.signal;
+				window
+					.fetch(AI_SWITCH_ROUTE, options)
+					.then((response) =>
+						response
+							.json()
+							.catch(() => null)
+							.then((json) => ({ ok: response.ok === true, json })),
+					)
+					.then(({ ok, json }) => {
+						if (controller !== null && controller.signal.aborted) return;
+						if (!ok || json === null || typeof json !== "object") {
+							setAi({ status: "error", query: text, items: [], reason: "" });
+							return;
+						}
+						const items = [];
+						for (const item of Array.isArray(json.matches) ? json.matches : []) {
+							if (items.length >= 3) break;
+							if (item === null || typeof item !== "object") continue;
+							if (typeof item.ns !== "string" || typeof item.key !== "string") continue;
+							if (!known.has(item.ns + "\u0000" + item.key)) continue;
+							items.push({ ns: item.ns, key: item.key, why: typeof item.why === "string" ? item.why : "" });
+						}
+						const reason = typeof json.noneReason === "string" ? json.noneReason : "";
+						setAi({ status: items.length > 0 ? "done" : "none", query: text, items, reason });
+					})
+					.catch(() => {
+						if (controller !== null && controller.signal.aborted) return;
+						setAi({ status: "error", query: text, items: [], reason: "" });
+					});
+			};
+
+			const pickRow = (entry, extra) => {
+				const isPinned = pinnedKeys.has(entry.ns + "\u0000" + entry.key);
+				const why = extra !== undefined && extra !== null && typeof extra.why === "string" ? extra.why : "";
+				const fromAi = extra !== undefined && extra !== null && extra.ai === true;
+				const tag = isPinned
+					? t("pins.added")
+					: fromAi
+						? "AI"
+						: entry.volatile === false
+							? t("pins.needReload")
+							: "";
+				return h(
+					"button",
+					{
+						type: "button",
+						className: "ctk-pick",
+						key: entry.ns + "\u0000" + entry.key,
+						disabled: isPinned,
+						title: entry.ns + "." + entry.key,
+						onClick: () => pinSwitch(entry.ns, entry.key),
+					},
+					h("span", { className: "ctk-pickPlus", "aria-hidden": "true" }, isPinned ? "✓" : "+"),
+					h(
+						"span",
+						{ className: "ctk-pickText" },
+						h("span", { className: "ctk-pickLabel" }, entry.label),
+						h("span", { className: "ctk-pickSrc" }, entry.ns + "." + entry.key),
+						why !== "" ? h("span", { className: "ctk-pickWhy" }, why) : null,
+					),
+					tag !== "" ? h("span", { className: "ctk-pickTag" }, tag) : null,
+				);
+			};
 
 			const item = (key, label, hint) =>
 				h(
@@ -2200,15 +2684,146 @@ window.__ModuleLoader__.load({
 					}),
 				);
 
+			let pickerBody = null;
+			if (!collapsed) {
+				const children = [];
+				if (matches.length > 0) {
+					for (const entry of matches) children.push(pickRow(entry, null));
+				} else {
+					children.push(h("div", { className: "ctk-pickEmpty", key: "empty" }, t("pins.empty")));
+				}
+				if (trimmed !== "") {
+					const mine = ai.query === trimmed ? ai : null;
+					if (mine !== null && mine.status === "loading") {
+						children.push(h("div", { className: "ctk-aiBusy", key: "ai-busy" }, t("pins.aiBusy")));
+					} else if (mine !== null && mine.status === "done") {
+						children.push(h("div", { className: "ctk-aiTitle", key: "ai-title" }, t("pins.aiTitle")));
+						for (const result of mine.items) {
+							const entry = catalogByKey.get(result.ns + "\u0000" + result.key);
+							if (entry !== undefined) children.push(pickRow(entry, { why: result.why, ai: true }));
+						}
+					} else if (mine !== null && mine.status === "none") {
+						children.push(
+							h(
+								"div",
+								{ className: "ctk-aiNone", key: "ai-none" },
+								mine.reason !== ""
+									? fill(t("pins.aiNone"), { reason: mine.reason })
+									: t("pins.aiNoneBare"),
+							),
+						);
+					} else if (mine !== null && mine.status === "error") {
+						children.push(h("div", { className: "ctk-aiNone", key: "ai-error" }, t("pins.aiUnavailable")));
+					} else if (matches.length === 0) {
+						children.push(
+							h(
+								"button",
+								{ type: "button", className: "ctk-aiAsk", key: "ai-ask", onClick: runAi },
+								t("pins.aiAsk"),
+							),
+						);
+					}
+				}
+				pickerBody = h("div", { className: "ctk-pickerBody" }, children);
+			}
+
+			const picker = pickerOpen
+				? h(
+						"div",
+						{ className: "ctk-picker" },
+						h("input", {
+							className: "ctk-pickerInput",
+							type: "text",
+							value: query,
+							placeholder: t("pins.placeholder"),
+							"aria-label": t("pins.add"),
+							autoFocus: true,
+							onChange: (event) => {
+								stopAi();
+								setQuery(event.target.value);
+							},
+							onKeyDown: (event) => {
+								if (event.key === "Escape") {
+									event.stopPropagation();
+									setPickerOpen(false);
+									return;
+								}
+								if (event.key === "Enter") {
+									event.preventDefault();
+									if (trimmed !== "" && matches.length === 0) runAi();
+								}
+							},
+						}),
+						h(
+							"button",
+							{
+								type: "button",
+								className: "ctk-pickerToggle",
+								"aria-expanded": collapsed ? "false" : "true",
+								onClick: () => {
+									const next = !collapsed;
+									setCollapsed(next);
+									writePinsCollapsed(next);
+								},
+							},
+							h("span", { className: "ctk-chevron", "aria-hidden": "true" }, collapsed ? "▸" : "▾"),
+							h("span", null, t("pins.existing")),
+							h(
+								"span",
+								{ className: "ctk-pickerCount" },
+								fill(t("pins.count"), { matched: String(matches.length), total: String(catalog.length) }),
+							),
+						),
+						pickerBody,
+					)
+				: null;
+
+			const pinnedBlock =
+				pinned.length === 0
+					? null
+					: h(
+							"div",
+							{ className: "ctk-pins" },
+							h("div", { className: "ctk-pinsTitle" }, t("pins.addedTitle")),
+							pinned.map((entry) => {
+								const known = catalogByKey.get(entry.ns + "\u0000" + entry.key);
+								return h(PinnedSwitchRow, {
+									key: entry.ns + "\u0000" + entry.key,
+									t,
+									ns: entry.ns,
+									field: entry.key,
+									label: known !== undefined ? known.label : entry.ns + "." + entry.key,
+									volatile: known !== undefined ? known.volatile : undefined,
+								});
+							}),
+						);
+
 			return h(
 				"div",
 				{ className: "ctk-settings" },
 				h(
 					"div",
-					{ className: "ctk-head" },
-					h("div", { className: "ctk-title" }, t("settings.nav")),
-					h("div", { className: "ctk-desc" }, t("settings.description")),
+					{ className: "ctk-headRow" },
+					h(
+						"div",
+						{ className: "ctk-head" },
+						h("div", { className: "ctk-title" }, t("settings.nav")),
+						h("div", { className: "ctk-desc" }, t("settings.description")),
+					),
+					h(
+						"button",
+						{
+							type: "button",
+							className: "ctk-add",
+							title: t("pins.add"),
+							"aria-label": t("pins.add"),
+							"aria-expanded": pickerOpen ? "true" : "false",
+							onClick: () => setPickerOpen((open) => !open),
+						},
+						"+",
+					),
 				),
+				picker,
 				h(
 					"div",
 					{ className: "ctk-items" },
@@ -2217,6 +2832,7 @@ window.__ModuleLoader__.load({
 					item("composerHeight", t("settings.composerHeight"), t("settings.composerHeightHint")),
 					item("actionsLeft", t("settings.actionsLeft"), t("settings.actionsLeftHint")),
 				),
+				pinnedBlock,
 				h(
 					"div",
 					{ className: "ctk-actions" },
@@ -2331,6 +2947,42 @@ window.__ModuleLoader__.load({
 			".ctk-reset{border:0;background:transparent;padding:2px 0;font:inherit;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary,#8b8f95);cursor:pointer;text-decoration:underline;text-underline-offset:2px}",
 			".ctk-reset:hover{color:var(--dsw-alias-label-primary,#e8eaed)}",
 			".ctk-reset:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#4c8dff);outline-offset:2px;border-radius:4px}",
+			".ctk-headRow{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}",
+			".ctk-add{flex:none;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:1px solid var(--dsw-elevation-stroke-color,rgba(255,255,255,.14));border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary,#b6bac0);font:inherit;font-size:18px;line-height:1;cursor:pointer}",
+			".ctk-add:hover{background:var(--dsw-alias-bg-layer-2,rgba(255,255,255,.08));color:var(--dsw-alias-label-primary,#e8eaed)}",
+			".ctk-add:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#4c8dff);outline-offset:1px}",
+			".ctk-picker{display:flex;flex-direction:column;gap:2px;padding:10px 10px 8px;border:1px solid var(--dsw-elevation-stroke-color,rgba(255,255,255,.14));border-radius:10px;background:var(--dsw-alias-bg-layer-2,rgba(255,255,255,.04))}",
+			".ctk-picker *{box-sizing:border-box}",
+			".ctk-pickerInput{width:100%;height:32px;padding:0 10px;border:1px solid var(--dsw-elevation-stroke-color,rgba(255,255,255,.14));border-radius:8px;background:transparent;color:var(--dsw-alias-label-primary,#e8eaed);font:inherit;font-size:13px;line-height:30px;outline:none}",
+			".ctk-pickerInput::placeholder{color:var(--dsw-alias-label-tertiary,#8b8f95)}",
+			".ctk-pickerInput:focus{border-color:var(--dsw-alias-state-business-primary,#4c8dff)}",
+			".ctk-pickerToggle{display:flex;align-items:center;gap:6px;width:100%;padding:6px 2px;border:0;background:transparent;color:var(--dsw-alias-label-secondary,#b6bac0);font:inherit;font-size:12px;line-height:18px;text-align:left;cursor:pointer}",
+			".ctk-chevron{flex:none;width:12px;color:var(--dsw-alias-label-tertiary,#8b8f95);font-size:10px}",
+			".ctk-pickerCount{margin-left:auto;font-size:11px;color:var(--dsw-alias-label-tertiary,#8b8f95);font-variant-numeric:tabular-nums;white-space:nowrap}",
+			".ctk-pickerBody{display:flex;flex-direction:column;gap:2px;max-height:260px;overflow:auto;overscroll-behavior:contain}",
+			".ctk-pick{display:flex;align-items:center;gap:8px;width:100%;padding:6px 8px;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}",
+			".ctk-pick:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2,rgba(255,255,255,.08))}",
+			".ctk-pick:disabled{cursor:default;opacity:.62}",
+			".ctk-pickPlus{flex:none;width:14px;color:var(--dsw-alias-label-tertiary,#8b8f95);font-size:14px;text-align:center}",
+			".ctk-pickText{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1 1 auto}",
+			".ctk-pickLabel{font-size:13px;line-height:18px;color:var(--dsw-alias-label-primary,#e8eaed);overflow-wrap:anywhere}",
+			".ctk-pickSrc{font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#8b8f95);overflow-wrap:anywhere}",
+			".ctk-pickWhy{font-size:11px;line-height:16px;color:var(--dsw-alias-label-secondary,#b6bac0);overflow-wrap:anywhere}",
+			".ctk-pickTag{flex:none;font-size:10px;color:var(--dsw-alias-label-tertiary,#8b8f95);white-space:nowrap}",
+			".ctk-pickEmpty{padding:8px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary,#8b8f95)}",
+			".ctk-aiAsk{align-self:flex-start;margin-top:4px;padding:4px 8px;border:1px dashed var(--dsw-elevation-stroke-color,rgba(255,255,255,.2));border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary,#b6bac0);font:inherit;font-size:12px;line-height:18px;text-align:left;cursor:pointer}",
+			".ctk-aiAsk:hover{background:var(--dsw-alias-bg-layer-2,rgba(255,255,255,.08));color:var(--dsw-alias-label-primary,#e8eaed)}",
+			".ctk-aiAsk:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#4c8dff);outline-offset:1px}",
+			".ctk-aiBusy{padding:6px 4px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary,#8b8f95)}",
+			".ctk-aiNone{padding:6px 4px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary,#8b8f95);overflow-wrap:anywhere}",
+			".ctk-aiTitle{margin-top:4px;padding:4px 4px 2px;font-size:11px;line-height:16px;color:var(--dsw-alias-label-tertiary,#8b8f95)}",
+			".ctk-pins{display:flex;flex-direction:column;gap:2px;padding-top:4px;border-top:.5px solid var(--dsw-elevation-stroke-color,rgba(255,255,255,.1))}",
+			".ctk-pinsTitle{padding:2px 0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary,#b6bac0)}",
+			".ctk-pin{display:flex;align-items:center;gap:12px;padding:8px 0;min-width:0}",
+			".ctk-pin .ctk-itemText{flex:1 1 auto}",
+			".ctk-pinRemove{flex:none;width:24px;height:24px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-tertiary,#8b8f95);font:inherit;font-size:14px;line-height:1;cursor:pointer}",
+			".ctk-pinRemove:hover{background:var(--dsw-alias-bg-layer-2,rgba(255,255,255,.08));color:var(--dsw-alias-label-primary,#e8eaed)}",
+			".ctk-pinRemove:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#4c8dff);outline-offset:1px}",
 		].join("\n");
 
 		// ============================================================
@@ -2341,6 +2993,7 @@ window.__ModuleLoader__.load({
 
 			// @ 候选的标记文案在 React 之外也要用
 			const locale = ctx.locale;
+			localeRuntime = locale !== undefined && locale !== null ? locale : null;
 			translate = translator(
 				locale !== undefined && locale !== null && typeof locale.bind === "function" ? locale.bind(NS) : null,
 			);

@@ -76,6 +76,180 @@ for (const locale of ["zh", "en"]) {
 		Object.values(hostModule.Config.dict).every((node) => node.meta?.volatile === true),
 	);
 
+	// 宿主侧 AI 路由：只收本地请求，调用默认模型，返回校验后的 JSON
+	const { Readable } = require("node:stream");
+	const hostRoutes = [];
+	let hostReplyText = "";
+	let hostLlmLast = null;
+	let hostLlmCalls = 0;
+	const hostLlm = {
+		stream: (options) => {
+			hostLlmCalls += 1;
+			hostLlmLast = options;
+			return (async function* () {
+				yield { type: "text-delta", index: 0, text: hostReplyText };
+				yield { type: "finish", reason: { kind: "stop" } };
+			})();
+		},
+	};
+	hostModule.apply({
+		get(name) {
+			if (name === "llm") return hostLlm;
+			if (name === "agentDefaultModel") {
+				return { currentSelection: () => ({ provider: "deepseek-official", model: "deepseek-flash" }) };
+			}
+			return undefined;
+		},
+		inject(deps, callback) {
+			return callback({
+				effect(fn) {
+					fn();
+					return () => {};
+				},
+				webServer: {
+					register(spec) {
+						hostRoutes.push(spec);
+						return () => {};
+					},
+				},
+			});
+		},
+	});
+	const aiRoute = hostRoutes.find((spec) => spec.path === hostModule.AI_SWITCH_ROUTE);
+	check(
+		"host AI route registered",
+		aiRoute !== undefined && aiRoute.kind === "exact",
+		hostRoutes.map((spec) => spec.path).join(","),
+	);
+	const callAiRoute = (payload, options = {}) => {
+		const req = Readable.from([Buffer.from(JSON.stringify(payload))]);
+		req.method = options.method ?? "POST";
+		req.headers = {
+			host: options.host ?? "127.0.0.1:3088",
+			origin: options.origin ?? "http://127.0.0.1:3088",
+			"content-type": "application/json",
+		};
+		let settle;
+		const done = new Promise((resolve) => (settle = resolve));
+		const res = {
+			status: 0,
+			body: "",
+			writableEnded: false,
+			writeHead(status) {
+				this.status = status;
+			},
+			end(text) {
+				this.writableEnded = true;
+				this.body = text;
+				settle(this);
+			},
+			on() {},
+			off() {},
+		};
+		aiRoute.handler(req, res);
+		return done;
+	};
+	const candidate = {
+		ns: "dsh-connect",
+		key: "showDockButton",
+		label: "在左侧栏显示渠道中心入口",
+		volatile: true,
+	};
+
+	const denied = await callAiRoute({ query: "找回入口", candidates: [candidate] }, { host: "evil.example" });
+	check("host AI route rejects non-loopback host", denied.status === 403, denied.body);
+	const crossOrigin = await callAiRoute(
+		{ query: "找回入口", candidates: [candidate] },
+		{ origin: "https://evil.example" },
+	);
+	check("host AI route rejects non-loopback origin", crossOrigin.status === 403, crossOrigin.body);
+	const wrongMethod = await callAiRoute({ query: "找回入口", candidates: [candidate] }, { method: "GET" });
+	check("host AI route rejects GET", wrongMethod.status === 405, wrongMethod.body);
+	const emptyQuery = await callAiRoute({ query: "   ", candidates: [candidate] });
+	check("host AI route rejects empty query", emptyQuery.status === 400, emptyQuery.body);
+
+	hostReplyText = JSON.stringify({
+		matches: [
+			{ ns: "dsh-connect", key: "showDockButton", why: "侧栏入口开关" },
+			{ ns: "evil", key: "invented", why: "编造的" },
+		],
+		noneReason: "",
+	});
+	const ok = await callAiRoute({ query: "找回渠道中心入口", locale: "zh", candidates: [candidate] });
+	const okJson = JSON.parse(ok.body);
+	check("host AI route returns 200", ok.status === 200, ok.body);
+	check(
+		"host AI route drops invented matches",
+		okJson.matches.length === 1 && okJson.matches[0].key === "showDockButton",
+		ok.body,
+	);
+	check(
+		"host AI route uses the default model",
+		hostLlmLast !== null &&
+			hostLlmLast.provider === "deepseek-official" &&
+			hostLlmLast.model === "deepseek-flash",
+		JSON.stringify({ provider: hostLlmLast && hostLlmLast.provider, model: hostLlmLast && hostLlmLast.model }),
+	);
+	const hostPrompt = hostLlmLast?.messages?.[0]?.content?.[0]?.text ?? "";
+	check(
+		"host AI prompt carries query + language + candidates",
+		hostPrompt.includes("找回渠道中心入口") &&
+			hostPrompt.includes("中文") &&
+			hostPrompt.includes("showDockButton") &&
+			!hostPrompt.includes('"value"'),
+		hostPrompt.slice(0, 200),
+	);
+	check("host AI route called the model once", hostLlmCalls === 1, "calls=" + hostLlmCalls);
+
+	hostReplyText = "这不是 JSON";
+	const bad = await callAiRoute({ query: "找回入口", candidates: [candidate] });
+	check("host AI route rejects bad model output", bad.status === 502, bad.body);
+
+	// 服务不可用：没有 llm / 默认模型时答 503（而不是 404）
+	const noLlmRoutes = [];
+	hostModule.apply({
+		get() {
+			return undefined;
+		},
+		inject(deps, callback) {
+			return callback({
+				effect(fn) {
+					fn();
+					return () => {};
+				},
+				webServer: {
+					register(spec) {
+						noLlmRoutes.push(spec);
+						return () => {};
+					},
+				},
+			});
+		},
+	});
+	const noLlmRoute = noLlmRoutes[0];
+	let noLlmRes;
+	const noLlmDone = new Promise((resolve) => (noLlmRes = resolve));
+	const noLlmReq = Readable.from([Buffer.from(JSON.stringify({ query: "找回入口", candidates: [] }))]);
+	noLlmReq.method = "POST";
+	noLlmReq.headers = { host: "127.0.0.1:3088", origin: "http://127.0.0.1:3088" };
+	noLlmRoute.handler(noLlmReq, {
+		status: 0,
+		body: "",
+		writableEnded: false,
+		writeHead(status) {
+			this.status = status;
+		},
+		end(text) {
+			this.writableEnded = true;
+			this.body = text;
+			noLlmRes(this);
+		},
+		on() {},
+		off() {},
+	});
+	const noLlm = await noLlmDone;
+	check("host AI route answers 503 without llm", noLlm.status === 503, noLlm.body);
+
 	await runDomSuite();
 })();
 
@@ -217,11 +391,75 @@ async function runDomSuite() {
 			return Promise.resolve(true);
 		},
 	};
+	// —— 操控开关：另一个插件（dsh-connect / ui-chat）的 Config 假实现 ——
+	const connectSchema = {
+		uid: 4,
+		refs: {
+			1: { type: "boolean", meta: { default: true, description: "在左侧栏显示渠道中心入口", volatile: true } },
+			2: { type: "boolean", meta: { default: false, description: "打开面板时自动签到" } },
+			3: { type: "string", meta: { default: "", description: "备注" } },
+			4: {
+				type: "object",
+				meta: { default: {} },
+				dict: { showDockButton: 1, autoCheckin: 2, note: 3 },
+			},
+		},
+	};
+	const uiChatSchema = {
+		uid: 3,
+		refs: {
+			1: { type: "boolean", meta: { default: true, description: "Display code diffs" } },
+			3: { type: "object", meta: { default: {} }, dict: { showCodeDiff: 1 } },
+		},
+	};
+	const connectWrites = [];
+	let connectValue = { showDockButton: true, autoCheckin: false, note: "" };
+	let connectSnapshot = null;
+	const connectListeners = new Set();
+	const connectForm = {
+		getSnapshot() {
+			if (connectSnapshot === null) {
+				connectSnapshot = { status: "ready", value: connectValue, writable: true, revision: 1 };
+			}
+			return connectSnapshot;
+		},
+		subscribe(listener) {
+			connectListeners.add(listener);
+			return () => connectListeners.delete(listener);
+		},
+		set(key, value) {
+			connectWrites.push([key, value]);
+			connectValue = { ...connectValue, [key]: value };
+			connectSnapshot = { status: "ready", value: connectValue, writable: true, revision: 1 };
+			for (const listener of [...connectListeners]) listener();
+			return Promise.resolve(true);
+		},
+	};
+	const describeNamespaces = [
+		{
+			ns: "conversation-toolkit-dyb",
+			schema: { uid: 0, refs: { 0: { type: "object", meta: { default: {} }, dict: {} } } },
+			value: { ...hostValue },
+		},
+		{ ns: "dsh-connect", schema: connectSchema, value: connectValue },
+		{ ns: "ui-chat", schema: uiChatSchema, value: { showCodeDiff: true } },
+	];
+	const describeFace = {
+		getSnapshot: () => ({
+			status: "ready",
+			view: { namespaces: describeNamespaces, writable: true, hasDocument: false },
+			error: null,
+		}),
+		subscribe: () => () => {},
+		ensure: () => Promise.resolve(),
+	};
 	const configForms = {
 		get(entryId) {
-			check("configForms asked for entry id", entryId === "conversation-toolkit-dyb", entryId);
-			return configForm;
+			if (entryId === "conversation-toolkit-dyb") return configForm;
+			if (entryId === "dsh-connect") return connectForm;
+			return undefined;
 		},
+		describe: () => describeFace,
 	};
 
 	// 假 @ 源
@@ -1060,6 +1298,272 @@ async function runDomSuite() {
 	check("searching row is gone once results are in", pagingPanel.querySelector(".ctk-searching") === null);
 	growingPages = 0;
 	pagingPanel.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+	await tick(40);
+
+	console.log("# V. 操控开关（+ / 候选 / 折叠 / 模糊 / 已添加）");
+	const pinSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
+	const typePin = (input, value) => {
+		pinSetter.call(input, value);
+		input.dispatchEvent(new window.Event("input", { bubbles: true }));
+	};
+	const pickerEl = () => settingsHost.querySelector(".ctk-picker");
+	const pickRows = () => Array.from(settingsHost.querySelectorAll(".ctk-pick"));
+	const pickByLabel = (text) => pickRows().find((row) => row.textContent.includes(text));
+
+	check("pins: + button present", settingsHost.querySelector(".ctk-add") !== null);
+	settingsHost.querySelector(".ctk-add").dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+	await tick(80);
+	check("pins: picker opens", pickerEl() !== null);
+	const pickInput = pickerEl().querySelector(".ctk-pickerInput");
+	check(
+		"pins: placeholder text",
+		pickInput.getAttribute("placeholder") === "输入关键词或干脆描述一下",
+		pickInput.getAttribute("placeholder"),
+	);
+	check("pins: existing-list header", pickerEl().textContent.includes("已有插件开关"));
+	check(
+		"pins: count shows all",
+		pickerEl().querySelector(".ctk-pickerCount").textContent.includes("匹配 3 / 共 3"),
+		pickerEl().querySelector(".ctk-pickerCount").textContent,
+	);
+	check(
+		"pins: candidates come from other plugins only",
+		pickRows().length === 3,
+		pickRows()
+			.map((row) => row.textContent)
+			.join(" | "),
+	);
+	check("pins: labels use descriptions", pickRows().some((row) => row.textContent.includes("在左侧栏显示渠道中心入口")));
+	check("pins: non-boolean field excluded", !pickerEl().textContent.includes("备注"));
+	check("pins: own entry excluded", !pickerEl().textContent.includes("搜索当前会话"));
+	check("pins: non-volatile is tagged", pickerEl().textContent.includes("需重载插件生效"));
+
+	typePin(pickInput, "渠中");
+	await tick(60);
+	check(
+		"pins: fuzzy subsequence filter",
+		pickRows().length === 1 && pickRows()[0].textContent.includes("在左侧栏显示渠道中心入口"),
+		"rows=" + pickRows().length,
+	);
+	typePin(pickInput, "面板");
+	await tick(60);
+	check("pins: description filter", pickRows().length === 1 && pickRows()[0].textContent.includes("自动签到"));
+	typePin(pickInput, "showDock");
+	await tick(60);
+	check("pins: key filter", pickRows().length === 1 && pickRows()[0].textContent.includes("在左侧栏显示渠道中心入口"));
+	typePin(pickInput, "");
+	await tick(60);
+	check("pins: empty query lists all", pickRows().length === 3);
+
+	pickerEl().querySelector(".ctk-pickerToggle").dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+	await tick(60);
+	check("pins: collapsible hides the list", pickerEl().querySelector(".ctk-pickerBody") === null);
+	check(
+		"pins: collapsed state saved",
+		window.localStorage.getItem("dsh.conversation-toolkit:pins-collapsed") === "1",
+	);
+	pickerEl().querySelector(".ctk-pickerToggle").dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+	await tick(60);
+	check("pins: expandable again", pickerEl().querySelector(".ctk-pickerBody") !== null);
+
+	pickByLabel("在左侧栏显示渠道中心入口").dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+	await tick(80);
+	check(
+		"pins: persisted to localStorage",
+		(window.localStorage.getItem("dsh.conversation-toolkit:pins") ?? "").includes("showDockButton"),
+		window.localStorage.getItem("dsh.conversation-toolkit:pins"),
+	);
+	check(
+		"pins: added section appears",
+		settingsHost.querySelector(".ctk-pins") !== null && settingsHost.textContent.includes("已添加的开关"),
+	);
+	const pinRow = settingsHost.querySelector(".ctk-pin");
+	check(
+		"pins: pinned row shows label + source",
+		pinRow !== null &&
+			pinRow.textContent.includes("在左侧栏显示渠道中心入口") &&
+			pinRow.textContent.includes("来自 dsh-connect"),
+		pinRow && pinRow.textContent,
+	);
+	check(
+		"pins: pinned switch follows source value",
+		pinRow.querySelector('[role="switch"]').getAttribute("aria-checked") === "true",
+	);
+	check("pins: picked row marked added", pickByLabel("在左侧栏显示渠道中心入口").disabled === true);
+
+	pinRow.querySelector('[role="switch"]').dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+	await tick(80);
+	check(
+		"pins: toggling writes the source config",
+		connectWrites.some(([key, value]) => key === "showDockButton" && value === false),
+		JSON.stringify(connectWrites),
+	);
+	check(
+		"pins: switch follows the source snapshot",
+		settingsHost.querySelector('.ctk-pin [role="switch"]').getAttribute("aria-checked") === "false",
+	);
+
+	settingsHost.querySelector(".ctk-pinRemove").dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+	await tick(80);
+	check("pins: removed row", settingsHost.querySelector(".ctk-pin") === null);
+	check(
+		"pins: removal persisted",
+		(window.localStorage.getItem("dsh.conversation-toolkit:pins") ?? "").trim() === "[]",
+		window.localStorage.getItem("dsh.conversation-toolkit:pins"),
+	);
+
+	console.log("# W. 操控开关（AI 兜底）");
+	const fetchCalls = [];
+	const pendingFetches = [];
+	let fetchMode = "matches";
+	window.fetch = (url, options) => {
+		fetchCalls.push({ url, body: options && options.body ? JSON.parse(options.body) : null });
+		if (fetchMode === "pending") {
+			return new Promise((resolve) => pendingFetches.push(resolve));
+		}
+		const reply = (ok, json) => Promise.resolve({ ok, json: async () => json });
+		if (fetchMode === "matches") {
+			return reply(true, {
+				matches: [
+					{ ns: "dsh-connect", key: "showDockButton", why: "控制左侧栏入口的开关" },
+					{ ns: "evil", key: "not-real", why: "编造出来的" },
+				],
+				noneReason: "",
+			});
+		}
+		if (fetchMode === "none") return reply(true, { matches: [], noneReason: "现有开关里没有控制那个功能的" });
+		return reply(false, { error: "llm-unavailable" });
+	};
+
+	typePin(pickerEl().querySelector(".ctk-pickerInput"), "把入口找回来吧");
+	await tick(80);
+	const aiAsk = pickerEl().querySelector(".ctk-aiAsk");
+	check(
+		"ai: ask appears on 0 local hits",
+		aiAsk !== null && pickerEl().textContent.includes("让 AI"),
+		pickerEl().textContent.slice(0, 160),
+	);
+	fetchMode = "pending";
+	aiAsk.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+	await tick(60);
+	const firstCall = fetchCalls[fetchCalls.length - 1];
+	check(
+		"ai: route path",
+		firstCall !== undefined && firstCall.url === "/plugins/conversation-toolkit-dyb/ai-switch",
+		firstCall && firstCall.url,
+	);
+	check(
+		"ai: payload has query/locale/candidates without values",
+		firstCall !== undefined &&
+			firstCall.body !== null &&
+			firstCall.body.query === "把入口找回来吧" &&
+			firstCall.body.locale === "zh" &&
+			Array.isArray(firstCall.body.candidates) &&
+			firstCall.body.candidates.length === 3 &&
+			!JSON.stringify(firstCall.body).includes('"value"'),
+		JSON.stringify(firstCall && firstCall.body).slice(0, 220),
+	);
+	check("ai: busy indicator", pickerEl().querySelector(".ctk-aiBusy") !== null);
+	check("ai: ask hidden while busy", pickerEl().querySelector(".ctk-aiAsk") === null);
+	pendingFetches.shift()({
+		ok: true,
+		json: async () => ({
+			matches: [
+				{ ns: "dsh-connect", key: "showDockButton", why: "控制左侧栏入口的开关" },
+				{ ns: "evil", key: "not-real", why: "编造出来的" },
+			],
+			noneReason: "",
+		}),
+	});
+	await tick(120);
+	check("ai: results title", pickerEl().textContent.includes("AI 找到的可能可引用开关"));
+	check(
+		"ai: invented match dropped",
+		pickerEl().querySelectorAll(".ctk-pick").length === 1 && !pickerEl().textContent.includes("编造出来的"),
+		pickerEl().textContent.slice(0, 200),
+	);
+	check("ai: why shown", pickerEl().textContent.includes("控制左侧栏入口的开关"));
+	check("ai: result tagged AI", pickRows().some((row) => row.textContent.includes("AI")));
+	pickRows()[0].dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+	await tick(80);
+	check(
+		"ai: suggested switch can be pinned",
+		(window.localStorage.getItem("dsh.conversation-toolkit:pins") ?? "").includes("showDockButton"),
+	);
+	settingsHost.querySelector(".ctk-pinRemove").dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+	await tick(60);
+
+	typePin(pickerEl().querySelector(".ctk-pickerInput"), "渠道");
+	await tick(60);
+	const callsBefore = fetchCalls.length;
+	pickerEl()
+		.querySelector(".ctk-pickerInput")
+		.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+	await tick(60);
+	check(
+		"ai: Enter with local matches stays local",
+		fetchCalls.length === callsBefore,
+		"calls=" + (fetchCalls.length - callsBefore),
+	);
+
+	typePin(pickerEl().querySelector(".ctk-pickerInput"), "把那个东西藏起来");
+	await tick(60);
+	fetchMode = "none";
+	pickerEl()
+		.querySelector(".ctk-pickerInput")
+		.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+	await tick(80);
+	check(
+		"ai: Enter triggers when 0 local hits",
+		fetchCalls.length === callsBefore + 1,
+		"calls=" + (fetchCalls.length - callsBefore),
+	);
+	check(
+		"ai: none reason shown",
+		pickerEl().textContent.includes("AI 判断没有可引用的开关") &&
+			pickerEl().textContent.includes("现有开关里没有控制那个功能的"),
+		pickerEl().textContent.slice(0, 200),
+	);
+
+	typePin(pickerEl().querySelector(".ctk-pickerInput"), "另一个毫无线索的描述");
+	await tick(60);
+	fetchMode = "error";
+	pickerEl()
+		.querySelector(".ctk-pickerInput")
+		.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+	await tick(80);
+	check("ai: failure degrades gracefully", pickerEl().textContent.includes("AI 暂时不可用"), pickerEl().textContent.slice(0, 160));
+
+	typePin(pickerEl().querySelector(".ctk-pickerInput"), "");
+	await tick(60);
+	pickByLabel("在左侧栏显示渠道中心入口").dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+	await tick(80);
+	settingsRoot.unmount();
+	const remounted = ReactDOMClient.createRoot(settingsHost);
+	remounted.render(React.createElement(slots["settings.section"].component, { t }));
+	await tick(120);
+	check(
+		"pins: restored from localStorage after remount",
+		settingsHost.querySelector(".ctk-pin") !== null && settingsHost.textContent.includes("已添加的开关"),
+	);
+	remounted.unmount();
+	await tick(40);
+
+	const en = (key) => (dictionaries.en[key] === undefined ? key : dictionaries.en[key]);
+	const enRoot = ReactDOMClient.createRoot(settingsHost);
+	enRoot.render(React.createElement(slots["settings.section"].component, { t: en }));
+	await tick(100);
+	settingsHost.querySelector(".ctk-add").dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+	await tick(80);
+	check(
+		"pins: English placeholder",
+		settingsHost.querySelector(".ctk-pickerInput") &&
+			settingsHost.querySelector(".ctk-pickerInput").getAttribute("placeholder") === "Type a keyword, or just describe it",
+		settingsHost.querySelector(".ctk-pickerInput") && settingsHost.querySelector(".ctk-pickerInput").getAttribute("placeholder"),
+	);
+	check("pins: English header", settingsHost.textContent.includes("Existing plugin switches"));
+	check("pins: English pinned section", settingsHost.textContent.includes("Added switches"));
+	enRoot.unmount();
 	await tick(40);
 
 	headerRoot.unmount();
