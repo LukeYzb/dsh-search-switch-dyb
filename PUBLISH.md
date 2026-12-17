@@ -4,7 +4,7 @@
 
 > 本手册默认 Windows / PowerShell。macOS 设备的接入、测试与发布等价命令见 [NEW-DEVICE.md](./NEW-DEVICE.md)，脚本用 `scripts/publish.sh`。
 
-**当前发布状态（2026-12-17）**：发布版本定为 **`0.1.0`**，`0.1.0` 分支已合入 `main` 并保留（双击折叠、三行最小高度、搜索中状态、Ctrl+Shift+F 全局搜索、分批展示、搜索和布局设置与操控开关中心）；`npm pack --dry-run` 9 个文件 / 约 39 kB（38,652 字节）；`npm publish --dry-run` 通过；干净 Web profile 的 tarball 安装、`--dump-config`、宿主模块 import 与卸载均验证通过；macOS UI 已手动验收通过（DSH Desktop 0.15.0 / 核心 0.2.3-alpha.3）。**按用户决定暂缓正式发布**：待 Windows 设备侧确认后再 `npm login` 发布。
+**当前发布状态（2026-12-17）**：**`dsh-search-switch-dyb@0.1.0` 已发布到 npm**（`registry.npmjs.org`，`latest`）；公开 GitHub 仓库 `https://github.com/LukeYzb/dsh-search-switch-dyb`（`dsh-plugin` topic 已加）；`0.1.0` 分支已合入 `main` 并保留（双击折叠、三行最小高度、搜索中状态、Ctrl+Shift+F 全局搜索、分批展示、搜索和布局设置与操控开关中心）；`npm pack` 9 个文件 / 38,652 字节；干净 Web profile 的 tarball 安装、`--dump-config`、宿主模块 import 与卸载均验证通过；macOS UI 已手动验收通过（DSH Desktop 0.15.0 / 核心 0.2.3-alpha.3）。**剩余**：GitHub 仓库创建满 1 天后提 `awesome-dsh-plugin` 收录 PR（第 4 节）；Windows 设备侧发布前确认。
 
 我一共核查了四件事（2026-11-20，Windows 本机）：
 
