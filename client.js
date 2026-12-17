@@ -369,7 +369,10 @@ window.__ModuleLoader__.load({
 						typeof meta.description === "string" && meta.description.trim() !== ""
 							? meta.description.trim()
 							: key,
-					volatile: meta.volatile === true,
+					// 宿主的设置服务只把 volatile 字段放进可编辑表单（且 toJSON 时抹掉了
+					// meta.volatile），所以 describe 里看到的字段默认就是可实时生效的；
+					// 只有 schema 明确写了 volatile: false 才标「需重载插件生效」。
+					volatile: meta.volatile !== false,
 				});
 			}
 			return out;

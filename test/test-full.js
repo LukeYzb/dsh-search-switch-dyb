@@ -396,7 +396,10 @@ async function runDomSuite() {
 		uid: 4,
 		refs: {
 			1: { type: "boolean", meta: { default: true, description: "在左侧栏显示渠道中心入口", volatile: true } },
-			2: { type: "boolean", meta: { default: false, description: "打开面板时自动签到" } },
+			2: {
+				type: "boolean",
+				meta: { default: false, description: "打开面板时自动签到", volatile: false },
+			},
 			3: { type: "string", meta: { default: "", description: "备注" } },
 			4: {
 				type: "object",
