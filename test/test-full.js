@@ -1273,6 +1273,256 @@ async function runDomSuite() {
 	enRoot.unmount();
 	await tick(40);
 
+	console.log("# W. 搜索范围 / 匹配选项 / 最近搜索");
+	window.localStorage.removeItem("dsh.conversation-toolkit:find-recent");
+	window.localStorage.removeItem("dsh.conversation-toolkit:find-flags");
+	const openFind = async (shift) => {
+		window.dispatchEvent(
+			new window.KeyboardEvent("keydown", {
+				key: "f",
+				ctrlKey: true,
+				shiftKey: shift === true,
+				bubbles: true,
+				cancelable: true,
+			}),
+		);
+		await tick(80);
+		return document.querySelector("body > .ctk-panel");
+	};
+	const closeFind = async (current) => {
+		current.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+		await tick(40);
+	};
+	const flagButton = (current, label) =>
+		Array.from(current.querySelectorAll(".ctk-flag")).find((node) => node.getAttribute("aria-label") === label);
+	const scopeButton = (current, label) =>
+		Array.from(current.querySelectorAll(".ctk-seg")).find((node) => node.textContent === label);
+	const click = (node) => node.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+	let findPanel = await openFind(false);
+	check("search: scope buttons present", findPanel.querySelectorAll(".ctk-seg").length === 3);
+	check(
+		"search: session default scope is content",
+		findPanel.querySelector(".ctk-seg[data-active='true']")?.textContent === "会话内容",
+		findPanel.querySelector(".ctk-seg[data-active='true']")?.textContent,
+	);
+	check("search: three match option buttons", findPanel.querySelectorAll(".ctk-flag").length === 3);
+	let findInput = findPanel.querySelector(".ctk-input");
+	setInputValue(findInput, "PX");
+	await tick(420);
+	const pxCaseRows = findPanel.querySelectorAll(".ctk-row").length;
+	check("search: case-insensitive by default (PX hits px)", pxCaseRows > 0, "rows=" + pxCaseRows);
+	click(flagButton(findPanel, "区分大小写"));
+	await tick(420);
+	check(
+		"case sensitive: PX misses lowercase px",
+		findPanel.querySelectorAll(".ctk-row").length === 0,
+		"rows=" + findPanel.querySelectorAll(".ctk-row").length,
+	);
+	click(flagButton(findPanel, "区分大小写"));
+	await tick(420);
+	check(
+		"case insensitive: PX matches again",
+		findPanel.querySelectorAll(".ctk-row").length > 0,
+		"rows=" + findPanel.querySelectorAll(".ctk-row").length,
+	);
+	setInputValue(findPanel.querySelector(".ctk-input"), "px");
+	await tick(420);
+	const pxRows = findPanel.querySelectorAll(".ctk-row").length;
+	click(flagButton(findPanel, "整词匹配"));
+	await tick(420);
+	check(
+		"whole word: px inside 336px is excluded",
+		pxRows > 0 && findPanel.querySelectorAll(".ctk-row").length === 0,
+		"before=" + pxRows + " after=" + findPanel.querySelectorAll(".ctk-row").length,
+	);
+	setInputValue(findPanel.querySelector(".ctk-input"), "输入框高度");
+	await tick(420);
+	check(
+		"whole word: Chinese terms still match",
+		findPanel.querySelectorAll(".ctk-row").length > 0,
+		"rows=" + findPanel.querySelectorAll(".ctk-row").length,
+	);
+	click(flagButton(findPanel, "整词匹配"));
+	await tick(420);
+	click(flagButton(findPanel, "正则表达式"));
+	setInputValue(findPanel.querySelector(".ctk-input"), "\\d+px");
+	await tick(420);
+	check(
+		"regex: \\d+px matches",
+		findPanel.querySelectorAll(".ctk-row").length > 0,
+		"rows=" + findPanel.querySelectorAll(".ctk-row").length,
+	);
+	setInputValue(findPanel.querySelector(".ctk-input"), "[");
+	await tick(420);
+	check(
+		"regex: invalid pattern shows a message",
+		findPanel.textContent.includes("正则表达式有误") && findPanel.querySelectorAll(".ctk-row").length === 0,
+	);
+	click(flagButton(findPanel, "正则表达式"));
+	await tick(420);
+	setInputValue(findPanel.querySelector(".ctk-input"), "输入框高度");
+	await tick(420);
+	findPanel
+		.querySelector(".ctk-input")
+		.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+	await tick(80);
+	await closeFind(findPanel);
+	const storedRecent = JSON.parse(window.localStorage.getItem("dsh.conversation-toolkit:find-recent") ?? "[]");
+	check("recent: query stored after navigating and closing", storedRecent.includes("输入框高度"), JSON.stringify(storedRecent));
+	findPanel = await openFind(false);
+	check(
+		"recent: shown when the query is empty",
+		findPanel.querySelector(".ctk-recent") !== null && findPanel.textContent.includes("最近搜索"),
+	);
+	const recentItem = Array.from(findPanel.querySelectorAll(".ctk-recentItem")).find(
+		(node) => node.textContent === "输入框高度",
+	);
+	check("recent: item present", recentItem !== undefined);
+	if (recentItem !== undefined) click(recentItem);
+	await tick(420);
+	check(
+		"recent: clicking fills the findInput and searches",
+		findPanel.querySelector(".ctk-input").value === "输入框高度" && findPanel.querySelectorAll(".ctk-row").length > 0,
+		"value=" + findPanel.querySelector(".ctk-input").value,
+	);
+	await closeFind(findPanel);
+	findPanel = await openFind(false);
+	check("recent: persisted across reopen", findPanel.querySelector(".ctk-recentItem") !== null);
+	click(findPanel.querySelector(".ctk-recentClear"));
+	await tick(60);
+	check(
+		"recent: clear empties the list",
+		findPanel.querySelector(".ctk-recent") === null &&
+			window.localStorage.getItem("dsh.conversation-toolkit:find-recent") === "[]",
+		window.localStorage.getItem("dsh.conversation-toolkit:find-recent"),
+	);
+	await closeFind(findPanel);
+
+	findPanel = await openFind(true);
+	check(
+		"search: global default scope is all",
+		findPanel.querySelector(".ctk-seg[data-active='true']")?.textContent === "会话全部",
+		findPanel.querySelector(".ctk-seg[data-active='true']")?.textContent,
+	);
+	findInput = findPanel.querySelector(".ctk-input");
+	setInputValue(findInput, "发布记录");
+	await tick(420);
+	check(
+		"scope all: title row shows while the host search is pending",
+		findPanel.querySelectorAll(".ctk-row").length === 1 && findPanel.textContent.includes("另一个会话"),
+		"rows=" + findPanel.querySelectorAll(".ctk-row").length,
+	);
+	const callsAfterAll = searchCalls.length;
+	check("scope all: host search was called", callsAfterAll >= 1, "calls=" + callsAfterAll);
+	click(scopeButton(findPanel, "会话目录"));
+	await tick(420);
+	check(
+		"scope directory: title match shown, no searching row",
+		findPanel.querySelectorAll(".ctk-row").length === 1 && findPanel.querySelector(".ctk-searching") === null,
+		"rows=" + findPanel.querySelectorAll(".ctk-row").length,
+	);
+	check("scope directory: host search not called", searchCalls.length === callsAfterAll, "calls=" + searchCalls.length);
+	click(scopeButton(findPanel, "会话内容"));
+	await tick(420);
+	check(
+		"scope content: title matches hidden while waiting",
+		findPanel.querySelectorAll(".ctk-row").length === 0 && findPanel.querySelector(".ctk-searching") !== null,
+		"rows=" + findPanel.querySelectorAll(".ctk-row").length,
+	);
+	check("scope content: host search called again", searchCalls.length === callsAfterAll + 1, "calls=" + searchCalls.length);
+	if (typeof pendingSearchResolve === "function") {
+		pendingSearchResolve({
+			ok: true,
+			value: { items: [{ sessionId: "session-2", snippet: "另一条消息里提到 发布记录 这个词" }], hasMore: false },
+		});
+	}
+	await tick(100);
+	check(
+		"scope content: host row shown without title fallback",
+		findPanel.querySelectorAll(".ctk-row").length === 1 &&
+			findPanel.textContent.includes("另一条消息里提到") &&
+			!findPanel.textContent.includes("标题匹配"),
+		"rows=" + findPanel.querySelectorAll(".ctk-row").length,
+	);
+	click(scopeButton(findPanel, "会话全部"));
+	await tick(420);
+	check(
+		"scope all: title row returns immediately",
+		findPanel.querySelectorAll(".ctk-row").length === 1 &&
+			findPanel.textContent.includes("另一个会话") &&
+			findPanel.querySelector(".ctk-searching") !== null,
+		"rows=" + findPanel.querySelectorAll(".ctk-row").length,
+	);
+	if (typeof pendingSearchResolve === "function") {
+		pendingSearchResolve({
+			ok: true,
+			value: { items: [{ sessionId: "session-2", snippet: "另一条消息里提到 发布记录 这个词" }], hasMore: false },
+		});
+	}
+	await tick(100);
+	check(
+		"scope all: host row deduplicates the title row",
+		findPanel.querySelectorAll(".ctk-row").length === 1 && !findPanel.textContent.includes("标题匹配"),
+		"rows=" + findPanel.querySelectorAll(".ctk-row").length,
+	);
+	click(scopeButton(findPanel, "会话目录"));
+	await tick(120);
+	click(flagButton(findPanel, "正则表达式"));
+	setInputValue(findPanel.querySelector(".ctk-input"), "另一个.*发布");
+	await tick(420);
+	check(
+		"regex + directory: matches a chat title",
+		findPanel.querySelectorAll(".ctk-row").length === 1 && findPanel.textContent.includes("另一个会话"),
+		"rows=" + findPanel.querySelectorAll(".ctk-row").length,
+	);
+	click(flagButton(findPanel, "正则表达式"));
+	await tick(120);
+	await closeFind(findPanel);
+
+	findPanel = await openFind(false);
+	findInput = findPanel.querySelector(".ctk-input");
+	setInputValue(findInput, "会话（测试）");
+	await tick(420);
+	check(
+		"session scope content: current title is not searched",
+		findPanel.querySelectorAll(".ctk-row").length === 0,
+		"rows=" + findPanel.querySelectorAll(".ctk-row").length,
+	);
+	click(scopeButton(findPanel, "会话目录"));
+	await tick(420);
+	check(
+		"session scope directory: matches the current chat title",
+		findPanel.querySelectorAll(".ctk-row").length === 1 && findPanel.textContent.includes("当前会话（测试）"),
+		"rows=" + findPanel.querySelectorAll(".ctk-row").length,
+	);
+	click(scopeButton(findPanel, "会话全部"));
+	await tick(420);
+	check(
+		"session scope all: current chat title row included",
+		findPanel.querySelectorAll(".ctk-row").length === 1,
+		"rows=" + findPanel.querySelectorAll(".ctk-row").length,
+	);
+	await closeFind(findPanel);
+
+	findPanel = await openFind(false);
+	click(flagButton(findPanel, "整词匹配"));
+	await tick(80);
+	check(
+		"flags: toggling persists to localStorage",
+		(window.localStorage.getItem("dsh.conversation-toolkit:find-flags") ?? "").includes('"wholeWord":true'),
+		window.localStorage.getItem("dsh.conversation-toolkit:find-flags"),
+	);
+	await closeFind(findPanel);
+	findPanel = await openFind(false);
+	check(
+		"flags: restored after reopen",
+		flagButton(findPanel, "整词匹配")?.getAttribute("aria-pressed") === "true",
+		flagButton(findPanel, "整词匹配")?.getAttribute("aria-pressed"),
+	);
+	click(flagButton(findPanel, "整词匹配"));
+	await tick(60);
+	await closeFind(findPanel);
+
 	headerRoot.unmount();
 	gripRoot.unmount();
 	settingsRoot.unmount();

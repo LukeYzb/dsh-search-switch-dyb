@@ -115,6 +115,12 @@
   .find-foot{flex:none;border-top:1px solid var(--line);padding:10px 14px;display:flex;align-items:center;gap:10px;font-size:11px;color:var(--dim)}
   .more{border:0;background:transparent;padding:0;color:#b6c9ff;font:inherit;font-size:11.5px;text-decoration:underline;text-underline-offset:2px;white-space:nowrap}
   .find-foot .hint{margin-left:auto;white-space:nowrap}
+  .find-filters{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 12px;border-bottom:1px solid var(--line);flex:none}
+  .find-filters .scope,.find-filters .opts{display:flex;align-items:center;gap:2px}
+  .find-filters .scope{background:rgba(255,255,255,.06);border-radius:8px;padding:2px}
+  .find-filters .scope span{font-size:11px;line-height:16px;padding:3px 8px;border-radius:6px;color:#9aa2ae;white-space:nowrap}
+  .find-filters .scope span.on{background:rgba(255,255,255,.14);color:#f0f3f8}
+  .find-filters .opt{font-size:11px;line-height:16px;font-weight:600;color:#9aa2ae;padding:3px 6px;border:1px solid transparent;border-radius:6px}
   .view[data-view="search"] .surface-chat{display:none}
   .surface-chat{position:absolute;inset:46px 0 0;padding:24px 26px;display:flex;flex-direction:column;gap:14px;background:linear-gradient(180deg,rgba(255,255,255,.012),transparent 50%)}
   .surface-chat .msg{max-width:78%}
@@ -177,7 +183,7 @@
 <section class="view" data-view="overview">
   <div class="stage">
     <div class="topbar">
-      <div class="brand"><img src="../../icon.svg" alt=""><span><b>Search &amp; Switch</b><span class="badge">dsh-search-switch-dyb · 0.1.0</span></span></div>
+      <div class="brand"><img src="../../icon.svg" alt=""><span><b>Search &amp; Switch</b><span class="badge">dsh-search-switch-dyb · 0.2.0</span></span></div>
       <div class="top-note"><span class="zh">DSH 插件 · 对话界面修正</span><span class="en">DSH plugin · conversation UI fixes</span></div>
     </div>
     <div class="layout">
@@ -243,23 +249,23 @@
 <section class="view" data-view="search">
   <div class="stage">
     <div class="topbar">
-      <div class="brand"><img src="../../icon.svg" alt=""><span><b>Search &amp; Switch</b><span class="badge">dsh-search-switch-dyb · 0.1.0</span></span></div>
+      <div class="brand"><img src="../../icon.svg" alt=""><span><b>Search &amp; Switch</b><span class="badge">dsh-search-switch-dyb · 0.2.0</span></span></div>
       <div class="top-note"><span class="zh">DSH 插件 · 会话搜索</span><span class="en">DSH plugin · conversation search</span></div>
     </div>
     <div class="layout">
       <div class="copy">
         <div class="eyebrow"><span class="zh">当前会话 + 全局</span><span class="en">This chat + every chat</span></div>
         <h1><span class="zh">搜当前会话，<br><em>也搜所有会话</em></span><span class="en">Search this chat.<br><em>Or every chat.</em></span></h1>
-        <p class="sub"><span class="zh">精确命中优先，模糊补全；标题先出，内容随后，<b>结果不用等齐</b>。</span><span class="en">Exact first, fuzzy fallback; titles appear first, content follows — <b>results stream in</b>.</span></p>
+        <p class="sub"><span class="zh">精确命中优先，模糊补全；目录 / 内容 / 全部三种范围，支持大小写、整词、正则与最近搜索，<b>结果不用等齐</b>。</span><span class="en">Exact first, fuzzy fallback; titles, content or both, with case, whole-word, regex and recent searches — <b>results stream in</b>.</span></p>
         <div class="keys">
           <span class="key">⌘F</span><span class="key">⇧⌘F</span><span class="label" data-zh="本会话 / 全部会话" data-en="this chat / all chats"></span>
         </div>
         <div class="pills">
           <span class="pill blue" data-zh="标题即时匹配" data-en="Titles match instantly"></span>
           <span class="pill" data-zh="消息内容随后追加" data-en="Message hits follow"></span>
-          <span class="pill" data-zh="搜索中… 贴底显示" data-en="Searching row stays last"></span>
-          <span class="pill" data-zh="高亮不插 DOM" data-en="No DOM injection for highlights"></span>
-          <span class="pill" data-zh="折叠命中自动展开" data-en="Collapsed hits expand"></span>
+          <span class="pill" data-zh="目录 / 内容 / 全部" data-en="Titles / content / all"></span>
+          <span class="pill" data-zh="Aa 大小写 · W 整词 · .* 正则" data-en="Aa case · W whole word · .* regex"></span>
+          <span class="pill" data-zh="最近搜索" data-en="Recent searches"></span>
         </div>
       </div>
       <div class="scene">
@@ -286,6 +292,10 @@
               <span class="find-count">6 / 12</span>
               <span class="mode" data-zh="全部会话" data-en="All chats"></span>
               <span class="find-close">×</span>
+            </div>
+            <div class="find-filters">
+              <span class="scope"><span data-zh="会话目录" data-en="Chat titles"></span><span data-zh="会话内容" data-en="Chat content"></span><span class="on" data-zh="会话全部" data-en="All"></span></span>
+              <span class="opts"><span class="opt">Aa</span><span class="opt">W</span><span class="opt">.*</span></span>
             </div>
             <div class="find-list">
               <div class="result active">
@@ -333,7 +343,7 @@
 <section class="view" data-view="settings">
   <div class="stage">
     <div class="topbar">
-      <div class="brand"><img src="../../icon.svg" alt=""><span><b>Search &amp; Switch</b><span class="badge">dsh-search-switch-dyb · 0.1.0</span></span></div>
+      <div class="brand"><img src="../../icon.svg" alt=""><span><b>Search &amp; Switch</b><span class="badge">dsh-search-switch-dyb · 0.2.0</span></span></div>
       <div class="top-note"><span class="zh">DSH 插件 · 设置与开关中心</span><span class="en">DSH plugin · settings &amp; switch hub</span></div>
     </div>
     <div class="layout">

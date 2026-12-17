@@ -47,6 +47,10 @@ window.__ModuleLoader__.load({
 		const FIND_STEP = 24;
 		const FIND_PANEL_W = 400;
 		const FIND_MAX_MATCHES = 400;
+		const FIND_FLAGS_KEY = "dsh.conversation-toolkit:find-flags";
+		const FIND_RECENT_KEY = "dsh.conversation-toolkit:find-recent";
+		const FIND_RECENT_MAX = 8;
+		const FIND_FLAG_DEFAULTS = Object.freeze({ caseSensitive: false, wholeWord: false, regex: false });
 
 		// 全局搜索用到的宿主服务（apply 里注入；取不到时局部搜索照常工作）
 		/** (query, signal) => Promise<RemoteResult<{ items, hasMore }>> */
@@ -458,6 +462,36 @@ window.__ModuleLoader__.load({
 				"这个 DSH 部署没有开启会话全文索引，目前只能按会话标题匹配。要搜消息内容，请在 profile 的 cordis.patch.yml 里把 session-query-sqlite 的 openAt 改成 first-search（见 README）。",
 			"global.titleNone": "没有标题匹配的会话。",
 			"global.titleTag": "标题匹配",
+			"scope.label": "搜索范围",
+			"scope.directory": "会话目录",
+			"scope.content": "会话内容",
+			"scope.all": "会话全部",
+			"flag.label": "匹配选项",
+			"flag.case": "区分大小写",
+			"flag.word": "整词匹配",
+			"flag.regex": "正则表达式",
+			"recent.title": "最近搜索",
+			"recent.clear": "清空",
+			"regex.invalid": "正则表达式有误",
+			"global.flagsNote":
+				"「会话内容」由宿主索引检索：仅字面量、不区分大小写；区分大小写 / 整词只作用于「会话目录」。",
+			"global.regexNote":
+				"「会话内容」由宿主索引检索，不支持正则；把范围改成「会话目录」或关掉正则。",
+			"scope.label": "搜索范围",
+			"scope.directory": "会话目录",
+			"scope.content": "会话内容",
+			"scope.all": "会话全部",
+			"flag.label": "匹配选项",
+			"flag.case": "区分大小写",
+			"flag.word": "整词匹配",
+			"flag.regex": "正则表达式",
+			"recent.title": "最近搜索",
+			"recent.clear": "清空",
+			"regex.invalid": "正则表达式有误",
+			"global.flagsNote":
+				"「会话内容」由宿主索引检索：仅字面量、不区分大小写；区分大小写 / 整词只作用于「会话目录」。",
+			"global.regexNote":
+				"「会话内容」由宿主索引检索，不支持正则；把范围改成「会话目录」或关掉正则。",
 			"role.user": "你",
 			"role.assistant": "助手",
 			"role.tool": "工具",
@@ -582,6 +616,21 @@ window.__ModuleLoader__.load({
 				"This DSH deployment has the session full-text index disabled, so only chat titles can match. To search message content, set session-query-sqlite openAt to first-search in the profile's cordis.patch.yml (see README).",
 			"global.titleNone": "No chat titles match.",
 			"global.titleTag": "Title match",
+			"scope.label": "Search scope",
+			"scope.directory": "Chat titles",
+			"scope.content": "Chat content",
+			"scope.all": "All",
+			"flag.label": "Match options",
+			"flag.case": "Case sensitive",
+			"flag.word": "Whole word",
+			"flag.regex": "Regular expression",
+			"recent.title": "Recent searches",
+			"recent.clear": "Clear",
+			"regex.invalid": "Invalid regular expression",
+			"global.flagsNote":
+				"“Chat content” uses the host index (literal, case-insensitive); Case sensitive / Whole word only apply to chat titles.",
+			"global.regexNote":
+				"“Chat content” uses the host index and does not support regex; switch the scope to Chat titles or turn regex off.",
 			"count.none": "No results",
 			"role.user": "You",
 			"role.assistant": "Assistant",
@@ -631,6 +680,60 @@ window.__ModuleLoader__.load({
 				window.localStorage.setItem(key, String(Math.round(value)));
 			} catch (error) {
 				/* 忽略 */
+			}
+		}
+
+		/** 查找选项（区分大小写 / 整词 / 正则），存本地。 */
+		function readFindFlags() {
+			const next = { ...FIND_FLAG_DEFAULTS };
+			try {
+				const raw = window.localStorage.getItem(FIND_FLAGS_KEY);
+				if (raw === null) return next;
+				const parsed = JSON.parse(raw);
+				if (parsed === null || typeof parsed !== "object") return next;
+				for (const key of Object.keys(FIND_FLAG_DEFAULTS)) {
+					if (typeof parsed[key] === "boolean") next[key] = parsed[key];
+				}
+			} catch (error) {
+				/* 隐私模式或坏数据：保持默认 */
+			}
+			return next;
+		}
+
+		function writeFindFlags(flags) {
+			try {
+				window.localStorage.setItem(FIND_FLAGS_KEY, JSON.stringify(flags));
+			} catch (error) {
+				/* 只保留本次页面内的效果 */
+			}
+		}
+
+		/** 最近搜索（最新在前，去重，最多 {@link FIND_RECENT_MAX} 条）。 */
+		function readRecentQueries() {
+			try {
+				const raw = window.localStorage.getItem(FIND_RECENT_KEY);
+				if (raw === null) return [];
+				const parsed = JSON.parse(raw);
+				if (!Array.isArray(parsed)) return [];
+				const out = [];
+				for (const item of parsed) {
+					if (typeof item !== "string") continue;
+					const text = item.trim();
+					if (text === "" || out.includes(text)) continue;
+					out.push(text);
+					if (out.length >= FIND_RECENT_MAX) break;
+				}
+				return out;
+			} catch (error) {
+				return [];
+			}
+		}
+
+		function writeRecentQueries(list) {
+			try {
+				window.localStorage.setItem(FIND_RECENT_KEY, JSON.stringify(list));
+			} catch (error) {
+				/* 只保留本次页面内的效果 */
 			}
 		}
 
@@ -904,18 +1007,67 @@ window.__ModuleLoader__.load({
 			return merged;
 		}
 
+		/** 归一化查找选项。 */
+		function normalizeFindFlags(flags) {
+			return {
+				caseSensitive: flags !== null && flags !== undefined && flags.caseSensitive === true,
+				wholeWord: flags !== null && flags !== undefined && flags.wholeWord === true,
+				regex: flags !== null && flags !== undefined && flags.regex === true,
+			};
+		}
+
+		/**
+		 * 整词边界：只把 ASCII 字母数字下划线当「词内字符」，中文和标点算分隔符，
+		 * 这样中文查询不会被整词模式误伤。
+		 */
+		function isWordChar(character) {
+			return character !== undefined && character !== null && character !== "" && /[A-Za-z0-9_]/.test(character);
+		}
+
+		function wholeWordOk(text, from, to) {
+			return !isWordChar(text[from - 1]) && !isWordChar(text[to]);
+		}
+
+		/**
+		 * 编译查询：正则模式整句作 pattern（不拆词）；字面量模式按空白拆词。
+		 * @returns {{invalid: boolean, tokens: string[], regex: RegExp|null, flags: object}}
+		 */
+		function compileFindQuery(query, flags) {
+			const options = normalizeFindFlags(flags);
+			const text = String(query === null || query === undefined ? "" : query);
+			if (options.regex) {
+				const pattern = text.trim() === "" ? "" : text;
+				let regex = null;
+				if (pattern !== "") {
+					try {
+						regex = new RegExp(pattern, options.caseSensitive ? "g" : "gi");
+					} catch (error) {
+						regex = null;
+					}
+				}
+				return { invalid: pattern !== "" && regex === null, tokens: [], regex, flags: options };
+			}
+			return { invalid: false, tokens: text.trim().split(/\s+/).filter(Boolean), regex: null, flags: options };
+		}
+
 		/** 精确：每个词都要作为子串出现（同一节点内），返回所有出现位置。 */
-		function exactSpans(text, tokens) {
-			const lower = text.toLowerCase();
+		function exactSpans(text, tokens, flags) {
+			const options = normalizeFindFlags(flags);
+			const haystack = options.caseSensitive ? text : text.toLowerCase();
 			const spans = [];
 			for (const token of tokens) {
+				const needle = options.caseSensitive ? token : token.toLowerCase();
+				if (needle === "") continue;
 				let from = 0;
 				let hits = 0;
 				while (hits < 8) {
-					const at = lower.indexOf(token, from);
+					let at = haystack.indexOf(needle, from);
+					while (options.wholeWord === true && at >= 0 && !wholeWordOk(text, at, at + needle.length)) {
+						at = haystack.indexOf(needle, at + 1);
+					}
 					if (at < 0) break;
-					spans.push([at, at + token.length]);
-					from = at + token.length;
+					spans.push([at, at + needle.length]);
+					from = at + needle.length;
 					hits += 1;
 				}
 				if (hits === 0) return null;
@@ -923,39 +1075,83 @@ window.__ModuleLoader__.load({
 			return mergeSpans(spans);
 		}
 
+		/** 正则：一段文本里的所有非空匹配位置。 */
+		function regexSpans(text, regex, flags) {
+			if (regex === null || regex === undefined) return null;
+			const options = normalizeFindFlags(flags);
+			regex.lastIndex = 0;
+			const spans = [];
+			let match = null;
+			let tries = 0;
+			while ((match = regex.exec(text)) !== null && spans.length < 40 && tries < 400) {
+				tries += 1;
+				if (match[0] === "") {
+					regex.lastIndex = match.index + 1;
+					if (regex.lastIndex > text.length) break;
+					continue;
+				}
+				if (options.wholeWord === true && !wholeWordOk(text, match.index, match.index + match[0].length)) continue;
+				spans.push([match.index, match.index + match[0].length]);
+			}
+			regex.lastIndex = 0;
+			return spans.length === 0 ? null : mergeSpans(spans);
+		}
+
+		/** 目录（标题 / 路径）匹配：多词 AND 或正则，支持大小写与整词。 */
+		function queryMatchesText(compiled, text) {
+			if (compiled === null || compiled === undefined || compiled.invalid) return false;
+			if (compiled.regex !== null) return regexSpans(text, compiled.regex, compiled.flags) !== null;
+			if (compiled.tokens.length === 0) return false;
+			return exactSpans(text, compiled.tokens, compiled.flags) !== null;
+		}
+
 		/** 模糊匹配时相邻字符之间最多允许跳过的字符数。 */
 		const FUZZY_MAX_GAP = 5;
 
 		/** 模糊：每个词按「子串 → 有间隔上限的子序列」匹配，返回命中位置与总分。 */
-		function fuzzySpans(text, tokens) {
-			const lower = text.toLowerCase();
+		function fuzzySpans(text, tokens, flags) {
+			const options = normalizeFindFlags(flags);
+			const haystack = options.caseSensitive ? text : text.toLowerCase();
 			const spans = [];
 			let score = 0;
 			for (const token of tokens) {
-				const at = lower.indexOf(token);
-				if (at >= 0) {
-					spans.push([at, at + token.length]);
-					score += 700 - Math.min(at, 200);
-					continue;
-				}
-				const characters = [];
-				let cursor = 0;
-				let gap = 0;
-				let previousEnd = -1;
-				for (const character of token) {
-					const found = lower.indexOf(character, cursor);
-					if (found < 0) return null;
-					if (previousEnd >= 0) {
-						const skipped = found - previousEnd;
-						if (skipped > FUZZY_MAX_GAP) return null;
-						gap += skipped;
+				const needle = options.caseSensitive ? token : token.toLowerCase();
+				if (needle === "") continue;
+				let hit = null;
+				let from = 0;
+				while (hit === null) {
+					const at = haystack.indexOf(needle, from);
+					if (at < 0) break;
+					if (options.wholeWord !== true || wholeWordOk(text, at, at + needle.length)) {
+						hit = { spans: [[at, at + needle.length]], score: 700 - Math.min(at, 200) };
+						break;
 					}
-					characters.push([found, found + character.length]);
-					previousEnd = found + character.length;
-					cursor = previousEnd;
+					from = at + 1;
 				}
-				score += 320 - Math.min(gap, 200);
-				spans.push(...clusterSpans(characters));
+				if (hit === null) {
+					const characters = [];
+					let cursor = 0;
+					let gap = 0;
+					let previousEnd = -1;
+					for (const character of needle) {
+						const found = haystack.indexOf(character, cursor);
+						if (found < 0) return null;
+						if (previousEnd >= 0) {
+							const skipped = found - previousEnd;
+							if (skipped > FUZZY_MAX_GAP) return null;
+							gap += skipped;
+						}
+						characters.push([found, found + character.length]);
+						previousEnd = found + character.length;
+						cursor = previousEnd;
+					}
+					const first = characters[0][0];
+					const last = characters[characters.length - 1][1];
+					if (options.wholeWord === true && !wholeWordOk(text, first, last)) return null;
+					hit = { spans: clusterSpans(characters), score: 320 - Math.min(gap, 200) };
+				}
+				spans.push(...hit.spans);
+				score += hit.score;
 			}
 			return { spans: mergeSpans(spans), score };
 		}
@@ -1017,7 +1213,12 @@ window.__ModuleLoader__.load({
 		 * @param mode - "exact" 子串命中 / "fuzzy" 近似命中。
 		 * @param skip - fuzzy 模式下已经精确命中的节点，跳过。
 		 */
-		function collectNodes(root, tokens, mode, skip) {
+		/**
+		 * 扫一遍文本节点，对每个节点套用调用方给的匹配函数。
+		 * @param matcher - (text) => {spans, score, near} | null。
+		 * @param skip - fuzzy 模式下已经精确命中的节点，跳过。
+		 */
+		function collectNodes(root, matcher, skip) {
 			const results = [];
 			const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
 				acceptNode(node) {
@@ -1031,17 +1232,14 @@ window.__ModuleLoader__.load({
 			});
 			let node = walker.nextNode();
 			while (node !== null && results.length < FIND_MAX_MATCHES) {
-				if (mode === "fuzzy" && skip !== null && skip.has(node)) {
+				if (skip !== null && skip.has(node)) {
 					node = walker.nextNode();
 					continue;
 				}
 				const text = node.nodeValue === null ? "" : node.nodeValue;
-				if (mode === "exact") {
-					const spans = exactSpans(text, tokens);
-					if (spans !== null) results.push(buildMatch(node, text, spans, 900, false));
-				} else {
-					const hit = fuzzySpans(text, tokens);
-					if (hit !== null) results.push(buildMatch(node, text, hit.spans, hit.score, true));
+				const hit = matcher(text);
+				if (hit !== null && hit !== undefined) {
+					results.push(buildMatch(node, text, hit.spans, hit.score === undefined ? 900 : hit.score, hit.near === true));
 				}
 				node = walker.nextNode();
 			}
@@ -1054,19 +1252,42 @@ window.__ModuleLoader__.load({
 		 * （按分数排序，已精确命中的节点跳过）。
 		 * @param query - 用户输入（空格分词，每个词都要命中同一节点）。
 		 * @param fuzzy - 「模糊匹配」开关的当前值。
+		 * @param flags - 区分大小写 / 整词 / 正则。
 		 */
-		function searchConversation(query, fuzzy) {
+		function searchConversation(query, fuzzy, flags) {
 			const root = transcriptRoot();
-			const tokens = String(query)
-				.trim()
-				.toLowerCase()
-				.split(/\s+/)
-				.filter(Boolean);
-			if (root === null || tokens.length === 0) return [];
-			const exact = collectNodes(root, tokens, "exact", null);
+			const compiled = compileFindQuery(query, flags);
+			if (root === null || compiled.invalid) return [];
+			if (compiled.regex !== null) {
+				return collectNodes(
+					root,
+					(text) => {
+						const spans = regexSpans(text, compiled.regex, compiled.flags);
+						return spans === null ? null : { spans, score: 900, near: false };
+					},
+					null,
+				);
+			}
+			const tokens = compiled.tokens;
+			if (tokens.length === 0) return [];
+			const exact = collectNodes(
+				root,
+				(text) => {
+					const spans = exactSpans(text, tokens, compiled.flags);
+					return spans === null ? null : { spans, score: 900, near: false };
+				},
+				null,
+			);
 			if (fuzzy !== true) return exact;
 			const matched = new Set(exact.map((match) => match.node));
-			const near = collectNodes(root, tokens, "fuzzy", matched);
+			const near = collectNodes(
+				root,
+				(text) => {
+					const hit = fuzzySpans(text, tokens, compiled.flags);
+					return hit === null ? null : { spans: hit.spans, score: hit.score, near: true };
+				},
+				matched,
+			);
 			if (near.length === 0) return exact;
 			near.sort((left, right) => right.score - left.score);
 			return [...exact, ...near];
@@ -1173,23 +1394,23 @@ window.__ModuleLoader__.load({
 			return typeof title === "string" && title !== "" ? title : String(id);
 		}
 
-		/** 把一段文本里和查询相同的片段标成 <mark>（字面量、不区分大小写）。 */
-		function markQuery(text, query) {
+		/** 把一段文本里和查询相同的片段标成 <mark>（跟着大小写 / 整词 / 正则选项走）。 */
+		function markQuery(text, query, flags) {
 			const source = String(text === null || text === undefined ? "" : text);
-			const needle = String(query === null || query === undefined ? "" : query).trim();
-			if (needle === "") return [source];
-			const lower = source.toLowerCase();
-			const target = needle.toLowerCase();
+			const compiled = compileFindQuery(query, flags);
+			if (compiled.invalid || source === "") return [source];
+			let spans = null;
+			if (compiled.regex !== null) spans = regexSpans(source, compiled.regex, compiled.flags);
+			else if (compiled.tokens.length > 0) spans = exactSpans(source, compiled.tokens, compiled.flags);
+			if (spans === null || spans.length === 0) return [source];
 			const parts = [];
-			let from = 0;
-			while (from < source.length) {
-				const at = lower.indexOf(target, from);
-				if (at < 0) break;
-				if (at > from) parts.push(source.slice(from, at));
-				parts.push(h("mark", { key: "gmark-" + at }, source.slice(at, at + needle.length)));
-				from = at + needle.length;
+			let cursor = 0;
+			for (const [from, to] of spans) {
+				if (from > cursor) parts.push(source.slice(cursor, from));
+				parts.push(h("mark", { key: "gmark-" + from }, source.slice(from, to)));
+				cursor = to;
 			}
-			if (from < source.length) parts.push(source.slice(from));
+			if (cursor < source.length) parts.push(source.slice(cursor));
 			return parts;
 		}
 
@@ -1227,11 +1448,19 @@ window.__ModuleLoader__.load({
 			const [globalMore, setGlobalMore] = React.useState(false);
 			const [globalError, setGlobalError] = React.useState("");
 			const [titleOnly, setTitleOnly] = React.useState(false);
+			const [scope, setScope] = React.useState(() => (mode === "global" ? "all" : "content"));
+			const [flags, setFlags] = React.useState(() => readFindFlags());
+			const [recent, setRecent] = React.useState(() => readRecentQueries());
 			const modeRef = React.useRef(mode);
 			const requestSeq = props.request !== undefined ? props.request.seq : 0;
 			const sessionsState = useSessionsSnapshot(props.sessionList);
+			const compiled = React.useMemo(() => compileFindQuery(query, flags), [query, flags]);
 
 			modeRef.current = mode;
+			const scopeRef = React.useRef(scope);
+			const flagsRef = React.useRef(flags);
+			scopeRef.current = scope;
+			flagsRef.current = flags;
 
 			const inputRef = React.useRef(null);
 			const gripRef = React.useRef(null);
@@ -1244,6 +1473,23 @@ window.__ModuleLoader__.load({
 			const currentRef = React.useRef(0);
 
 			heightRef.current = box.height;
+
+			/** 把一次查询记进「最近搜索」（去重、最新在前，最多 FIND_RECENT_MAX 条）。 */
+			const rememberQuery = React.useCallback((value) => {
+				const next = value === null || value === undefined ? "" : String(value).trim();
+				if (next === "") return;
+				setRecent((previous) => {
+					const updated = [next, ...previous.filter((item) => item !== next)].slice(0, FIND_RECENT_MAX);
+					writeRecentQueries(updated);
+					return updated;
+				});
+			}, []);
+
+			/** 关闭面板前记下当前查询。 */
+			const closePanel = React.useCallback(() => {
+				rememberQuery(queryRef.current);
+				props.onClose();
+			}, [props.onClose, rememberQuery]);
 
 			const applyResults = React.useCallback((found, index) => {
 				matchesRef.current = found;
@@ -1303,7 +1549,13 @@ window.__ModuleLoader__.load({
 						setBusy(false);
 						return;
 					}
-					const found = searchConversation(text, getSettings().fuzzy);
+					if (scopeRef.current === "directory" || compileFindQuery(text, flagsRef.current).invalid) {
+						applyResults([], 0);
+						clearHighlights();
+						setBusy(false);
+						return;
+					}
+					const found = searchConversation(text, getSettings().fuzzy, flagsRef.current);
 					const index = reset
 						? 0
 						: Math.min(currentRef.current, Math.max(found.length - 1, 0));
@@ -1319,7 +1571,7 @@ window.__ModuleLoader__.load({
 						pageHistory(3, (gained) => {
 							if (gained <= 0) return false;
 							if (queryRef.current !== text) return true;
-							const more = searchConversation(text, getSettings().fuzzy);
+							const more = searchConversation(text, getSettings().fuzzy, flagsRef.current);
 							if (more.length === 0) return false;
 							// 分批展示：这一页找到的就先摆出来，不等剩下两页
 							applyResults(more, 0);
@@ -1338,12 +1590,13 @@ window.__ModuleLoader__.load({
 			const goTo = React.useCallback((index) => {
 				const found = matchesRef.current;
 				if (found.length === 0) return;
+				rememberQuery(queryRef.current);
 				const next = ((index % found.length) + found.length) % found.length;
 				currentRef.current = next;
 				setCurrent(next);
 				paintHighlights(found, next);
 				revealAndScroll(found[next].anchor);
-			}, []);
+			}, [rememberQuery]);
 
 			const step = React.useCallback((delta) => goTo(currentRef.current + delta), [goTo]);
 
@@ -1355,7 +1608,7 @@ window.__ModuleLoader__.load({
 				if (typeof props.openSession !== "function") return;
 				const target = item.sessionId;
 				pendingFindQuery = query;
-				props.onClose();
+				closePanel();
 				props.openSession(target);
 				for (const delay of [450, 1100, 2000]) {
 					window.setTimeout(() => {
@@ -1398,7 +1651,7 @@ window.__ModuleLoader__.load({
 				setBusy(query.trim() !== "");
 				const timer = window.setTimeout(() => search(true), 140);
 				return () => window.clearTimeout(timer);
-			}, [query, mode, search]);
+			}, [query, mode, search, flags, scope]);
 
 			React.useEffect(() => {
 				if (scan === 0) return undefined;
@@ -1417,6 +1670,17 @@ window.__ModuleLoader__.load({
 				setGlobalRows([]);
 				setGlobalMore(false);
 				if (text === "") {
+					setTitleOnly(false);
+					setBusy(false);
+					return undefined;
+				}
+				if (scope === "directory" || compileFindQuery(query, flags).invalid) {
+					setTitleOnly(false);
+					setBusy(false);
+					return undefined;
+				}
+				// 正则表达式无法转成宿主索引的查询：内容部分不查，只在标题 / 路径里走正则
+				if (flags.regex === true) {
 					setTitleOnly(false);
 					setBusy(false);
 					return undefined;
@@ -1475,39 +1739,43 @@ window.__ModuleLoader__.load({
 					window.clearTimeout(timer);
 					controller.abort();
 				};
-			}, [mode, query, props.searchSessions, applyResults, setBusy, t]);
+			}, [mode, query, scope, flags, props.searchSessions, applyResults, setBusy, t]);
 
-			// 本地标题 / 路径匹配：全局模式下一输入就立刻能显示，不用等宿主索引回来
+			// 目录（标题 / 路径）匹配：全局下一输入就立刻能显示，不用等宿主索引回来；
+			// 当前会话模式只匹配当前会话自己的目录项。
 			const titleMatches = React.useMemo(() => {
-				if (mode !== "global") return [];
-				const text = query.trim().toLowerCase();
-				if (text === "") return [];
-				const tokens = text.split(/\s+/).filter(Boolean);
+				if (scope === "content" || compiled.invalid) return [];
 				const snapshot = sessionsState;
 				const rows =
 					snapshot !== null && snapshot !== undefined && snapshot.byId !== undefined
 						? snapshot.byId
 						: null;
 				if (rows === null) return [];
+				const itemOf = (id, row) => ({
+					sessionId: id,
+					updatedAt: typeof row.updatedAt === "number" ? row.updatedAt : 0,
+					cwd: typeof row.cwd === "string" ? row.cwd : "",
+				});
+				const haystackOf = (row) =>
+					[row.displayTitle, row.title, row.cwd]
+						.filter((part) => typeof part === "string" && part !== "")
+						.join("\n");
+				if (mode === "session") {
+					const id = props.sessionId;
+					if (typeof id !== "string" || rows[id] === undefined || rows[id] === null) return [];
+					return queryMatchesText(compiled, haystackOf(rows[id])) ? [itemOf(id, rows[id])] : [];
+				}
 				const ids = Array.isArray(snapshot.ids) ? snapshot.ids : Object.keys(rows);
 				const out = [];
 				for (const id of ids) {
 					const row = rows[id];
 					if (row === null || row === undefined) continue;
-					const haystack = [row.displayTitle, row.title, row.cwd]
-						.filter((part) => typeof part === "string" && part !== "")
-						.join("\n")
-						.toLowerCase();
-					if (!tokens.every((token) => haystack.includes(token))) continue;
-					out.push({
-						sessionId: id,
-						updatedAt: typeof row.updatedAt === "number" ? row.updatedAt : 0,
-						cwd: typeof row.cwd === "string" ? row.cwd : "",
-					});
+					if (!queryMatchesText(compiled, haystackOf(row))) continue;
+					out.push(itemOf(id, row));
 				}
 				out.sort((left, right) => right.updatedAt - left.updatedAt);
 				return out.slice(0, 50);
-			}, [mode, query, sessionsState]);
+			}, [compiled, mode, props.sessionId, scope, sessionsState]);
 
 			// 模糊匹配开关变了就重算（开关在设置页，面板可能开着）
 			React.useEffect(() => {
@@ -1585,6 +1853,7 @@ window.__ModuleLoader__.load({
 				const key = event.key;
 				if (key === "Enter") {
 					event.preventDefault();
+					rememberQuery(queryRef.current);
 					step(event.shiftKey ? -1 : 1);
 					return;
 				}
@@ -1601,7 +1870,7 @@ window.__ModuleLoader__.load({
 				if (key === "Escape") {
 					event.preventDefault();
 					event.stopPropagation();
-					props.onClose();
+					closePanel();
 				}
 			};
 
@@ -1609,11 +1878,11 @@ window.__ModuleLoader__.load({
 				if (event.key !== "Escape") return;
 				event.preventDefault();
 				event.stopPropagation();
-				props.onClose();
+				closePanel();
 			};
 
-			// 全局模式：内容命中（宿主）在前，其余标题 / 路径命中在后
-			const titleRowNode = (item, withTag) =>
+			// 目录（标题 / 路径）行：全局点它打开会话并带查询过去；当前会话里点它直接收起面板
+			const titleRowNode = (item, withTag, opener) =>
 				h(
 					"button",
 					{
@@ -1621,7 +1890,7 @@ window.__ModuleLoader__.load({
 						key: "title-" + String(item.sessionId),
 						className: "ctk-row",
 						role: "option",
-						onClick: () => openGlobalResult(item),
+						onClick: opener !== undefined ? opener : () => openGlobalResult(item),
 					},
 					h(
 						"span",
@@ -1634,27 +1903,90 @@ window.__ModuleLoader__.load({
 						withTag ? h("span", { className: "ctk-tag", key: "kind" }, t("global.titleTag")) : null,
 					),
 					item.cwd !== ""
-						? h("span", { className: "ctk-snippet" }, ...markQuery(item.cwd, query))
+						? h("span", { className: "ctk-snippet" }, ...markQuery(item.cwd, query, flags))
 						: null,
 				);
-			const hostIds = new Set(globalRows.map((item) => String(item.sessionId)));
-			const titleExtras = titleMatches.filter((item) => !hostIds.has(String(item.sessionId)));
+			const showTitle = scope !== "content";
+			const showContent = scope !== "directory";
+			const currentTitleNode = (item) => titleRowNode(item, false, closePanel);
+			const hostIds = new Set(showContent ? globalRows.map((item) => String(item.sessionId)) : []);
+			const titleExtras = showTitle ? titleMatches.filter((item) => !hostIds.has(String(item.sessionId))) : [];
+
+			// 最近搜索：查询为空时摆在结果区最上面，点一下即填入
+			const recentNode =
+				recent.length > 0
+					? h(
+							"div",
+							{ className: "ctk-recent", key: "recent" },
+							h(
+								"div",
+								{ className: "ctk-recentHead" },
+								h("span", null, t("recent.title")),
+								h(
+									"button",
+									{
+										type: "button",
+										className: "ctk-recentClear",
+										onClick: () => {
+											setRecent([]);
+											writeRecentQueries([]);
+										},
+									},
+									t("recent.clear"),
+								),
+							),
+							...recent.map((item, index) =>
+								h(
+									"button",
+									{
+										type: "button",
+										key: "recent-item-" + index,
+										className: "ctk-recentItem",
+										title: item,
+										onClick: () => {
+											setQuery(item);
+											const element = inputRef.current;
+											if (element !== null) {
+												element.focus({ preventScroll: true });
+												element.select();
+											}
+										},
+									},
+									item,
+								),
+							),
+						)
+					: null;
 
 			let body;
-			if (mode === "global") {
-				if (query.trim() === "") {
-					body = [h("div", { className: "ctk-hint", key: "global-hint" }, t("global.hint"))];
+			if (query.trim() === "") {
+				const idle = h(
+					"div",
+					{ className: "ctk-hint", key: "idle-hint" },
+					t(mode === "global" ? "global.hint" : "hint.idle"),
+				);
+				body = recentNode !== null ? [recentNode, idle] : [idle];
+			} else if (compiled.invalid) {
+				body = [h("div", { className: "ctk-hint", key: "regex-invalid" }, t("regex.invalid"))];
+			} else if (mode === "global") {
+				if (scope === "directory") {
+					body =
+						titleMatches.length === 0
+							? [h("div", { className: "ctk-hint", key: "global-title-empty" }, t("global.titleNone"))]
+							: titleMatches.map((item) => titleRowNode(item, true));
 				} else if (titleOnly) {
 					const notice = h(
 						"div",
 						{ className: "ctk-hint ctk-notice", key: "global-disabled" },
 						t("global.disabled"),
 					);
-					if (titleMatches.length === 0) {
-						body = [
-							notice,
-							h("div", { className: "ctk-hint", key: "global-title-empty" }, t("global.titleNone")),
-						];
+					if (!showTitle || titleMatches.length === 0) {
+						body = [notice];
+						if (showTitle) {
+							body.push(
+								h("div", { className: "ctk-hint", key: "global-title-empty" }, t("global.titleNone")),
+							);
+						}
 					} else {
 						body = [notice];
 						for (const item of titleMatches) body.push(titleRowNode(item, false));
@@ -1681,7 +2013,7 @@ window.__ModuleLoader__.load({
 									sessionTitleOf(sessionsState, item.sessionId),
 								),
 							),
-							h("span", { className: "ctk-snippet" }, ...markQuery(item.snippet, query)),
+							h("span", { className: "ctk-snippet" }, ...markQuery(item.snippet, query, flags)),
 						),
 					);
 					// 标题命中是本地算的，输入后立刻能看到；宿主结果回来后再补在后面
@@ -1692,12 +2024,9 @@ window.__ModuleLoader__.load({
 							: [h("div", { className: "ctk-hint", key: "global-empty" }, t("global.empty"))];
 					}
 				}
-			} else if (query.trim() === "") {
-				body = h("div", { className: "ctk-hint" }, t("hint.idle"));
-			} else if (matches.length === 0) {
-				body = h("div", { className: "ctk-hint" }, t("empty"));
 			} else {
-				body = matches.map((match, index) => {
+				const contentRows = showContent
+					? matches.map((match, index) => {
 					const label = roleLabel(t, match);
 					const meta = [
 						h("span", { className: "ctk-tag tone-" + label.tone, key: "role" }, label.text),
@@ -1729,25 +2058,39 @@ window.__ModuleLoader__.load({
 							),
 						),
 					);
-				});
+				})
+					: [];
+				const titleNodes = showTitle ? titleMatches.map((item) => currentTitleNode(item)) : [];
+				body = [...titleNodes, ...contentRows];
+				if (body.length === 0) {
+					body = [h("div", { className: "ctk-hint", key: "empty" }, t("empty"))];
+				}
 			}
 
 			const total = matches.length;
+			const canStep = mode === "session" && showContent && total > 0;
 			let countText = "";
-			if (query.trim() !== "") {
+			if (query.trim() !== "" && !compiled.invalid) {
 				if (mode === "global") {
-					const count = titleOnly ? titleMatches.length : globalRows.length + titleExtras.length;
+					const hostCount = showContent && !titleOnly ? globalRows.length : 0;
+					const count = titleOnly
+						? showContent
+							? titleMatches.length
+							: 0
+						: hostCount + titleExtras.length;
 					countText =
 						count === 0
 							? searching
 								? ""
 								: t("count.none")
-							: String(count) + (titleOnly ? "" : globalMore ? "+" : "");
-				} else {
+							: String(count) + (showContent && !titleOnly && globalMore ? "+" : "");
+				} else if (showContent) {
 					countText =
 						total === 0
 							? t("count.none")
 							: current + 1 + "/" + total + (total >= FIND_MAX_MATCHES ? "+" : "");
+				} else {
+					countText = titleMatches.length === 0 ? t("count.none") : String(titleMatches.length);
 				}
 			}
 
@@ -1816,7 +2159,7 @@ window.__ModuleLoader__.load({
 							className: "ctk-iconbtn",
 							title: t("prev"),
 							"aria-label": t("prev"),
-							disabled: total === 0 || mode === "global",
+							disabled: !canStep,
 							onClick: () => step(-1),
 						},
 						h(primitives.IconChevronUpOutlineRegular, { size: 14 }),
@@ -1828,7 +2171,7 @@ window.__ModuleLoader__.load({
 							className: "ctk-iconbtn",
 							title: t("next"),
 							"aria-label": t("next"),
-							disabled: total === 0 || mode === "global",
+							disabled: !canStep,
 							onClick: () => step(1),
 						},
 						h(primitives.IconChevronDownOutlineRegular, { size: 14 }),
@@ -1851,9 +2194,62 @@ window.__ModuleLoader__.load({
 							className: "ctk-iconbtn",
 							title: t("close"),
 							"aria-label": t("close"),
-							onClick: props.onClose,
+							onClick: closePanel,
 						},
 						h(primitives.IconCloseOutlineRegular, { size: 14 }),
+					),
+				),
+				h(
+					"div",
+					{ className: "ctk-filters" },
+					h(
+						"div",
+						{ className: "ctk-scope", role: "group", "aria-label": t("scope.label") },
+						...["directory", "content", "all"].map((value) =>
+							h(
+								"button",
+								{
+									type: "button",
+									key: "scope-" + value,
+									className: "ctk-seg",
+									"data-active": scope === value ? "true" : "false",
+									"aria-pressed": scope === value,
+									title: t("scope.label") + "：" + t("scope." + value),
+									onClick: () => setScope(value),
+								},
+								t("scope." + value),
+							),
+						),
+					),
+					h(
+						"div",
+						{ className: "ctk-flags", role: "group", "aria-label": t("flag.label") },
+						...[
+							["caseSensitive", "Aa", "flag.case"],
+							["wholeWord", "W", "flag.word"],
+							["regex", ".*", "flag.regex"],
+						].map(([key, glyph, labelKey]) =>
+							h(
+								"button",
+								{
+									type: "button",
+									key: "flag-" + key,
+									className: "ctk-flag",
+									"data-active": flags[key] === true ? "true" : "false",
+									"aria-pressed": flags[key] === true,
+									title: t(labelKey),
+									"aria-label": t(labelKey),
+									onClick: () => {
+										setFlags((previous) => {
+											const next = { ...previous, [key]: !previous[key] };
+											writeFindFlags(next);
+											return next;
+										});
+									},
+								},
+								glyph,
+							),
+						),
 					),
 				),
 				h(
@@ -1862,6 +2258,8 @@ window.__ModuleLoader__.load({
 					listBody,
 				),
 				mode === "session" &&
+				showContent &&
+				!compiled.invalid &&
 				query.trim() !== "" &&
 				matches.length === 0 &&
 				typeof props.inputActions?.loadOlder === "function"
@@ -1879,7 +2277,7 @@ window.__ModuleLoader__.load({
 												const text = queryRef.current;
 												pageHistory(5, () => {
 													if (queryRef.current !== text) return true;
-													const more = searchConversation(text, getSettings().fuzzy);
+													const more = searchConversation(text, getSettings().fuzzy, flagsRef.current);
 													if (more.length === 0) return false;
 													applyResults(more, 0);
 													revealAndScroll(more[0].anchor);
@@ -1893,6 +2291,18 @@ window.__ModuleLoader__.load({
 					: null,
 				mode === "global" && globalMore
 					? h("div", { className: "ctk-foot" }, h("span", null, t("global.more")))
+					: null,
+				mode === "global" &&
+				showContent &&
+				!titleOnly &&
+				query.trim() !== "" &&
+				!compiled.invalid &&
+				(flags.caseSensitive || flags.wholeWord || flags.regex)
+					? h(
+							"div",
+							{ className: "ctk-foot", key: "flags-note" },
+							h("span", null, t(flags.regex ? "global.regexNote" : "global.flagsNote")),
+						)
 					: null,
 				total >= FIND_MAX_MATCHES && mode === "session"
 					? h(
@@ -2007,6 +2417,7 @@ window.__ModuleLoader__.load({
 							h(FindPanel, {
 								bind: typeof bind === "function" ? bind : null,
 								inputActions: props.inputActions,
+								sessionId,
 								request,
 								searchSessions:
 									sessionSearchService !== null ? sessionSearchService : undefined,
@@ -2693,6 +3104,23 @@ window.__ModuleLoader__.load({
 			".ctk-lead{display:inline-flex;align-items:center;justify-content:center;color:var(--dsw-alias-label-tertiary,#8b8f95);flex:none}",
 			".ctk-input{flex:1 1 auto;min-width:0;height:24px;padding:0 4px;border:0;background:transparent;color:inherit;font:inherit;font-size:13px;line-height:24px;outline:none}",
 			".ctk-input::placeholder{color:var(--dsw-alias-label-tertiary,#8b8f95)}",
+			".ctk-filters{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 8px;border-bottom:1px solid var(--dsw-elevation-stroke-color,rgba(255,255,255,.08));flex:none;flex-wrap:wrap}",
+			".ctk-scope,.ctk-flags{display:flex;align-items:center;gap:1px;flex:none}",
+			".ctk-scope{background:var(--dsw-alias-bg-layer-2,rgba(255,255,255,.05));border-radius:8px;padding:1px}",
+			".ctk-seg{flex:none;display:inline-flex;align-items:center;height:22px;padding:0 8px;border:0;border-radius:7px;background:transparent;color:var(--dsw-alias-label-tertiary,#8b8f95);font:inherit;font-size:11px;line-height:16px;cursor:pointer;white-space:nowrap}",
+			".ctk-seg:hover{color:var(--dsw-alias-label-primary,#e8eaed)}",
+			".ctk-seg[data-active='true']{background:var(--dsw-alias-bg-layer-1,rgba(255,255,255,.12));color:var(--dsw-alias-label-primary,#fff)}",
+			".ctk-seg:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#4c8dff);outline-offset:0}",
+			".ctk-flag{flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:22px;padding:0 5px;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--dsw-alias-label-tertiary,#8b8f95);font:inherit;font-size:11px;line-height:16px;font-weight:600;cursor:pointer}",
+			".ctk-flag:hover{color:var(--dsw-alias-label-primary,#e8eaed)}",
+			".ctk-flag[data-active='true']{border-color:var(--dsw-alias-state-business-primary,#4c8dff);background:rgba(76,141,255,.16);color:var(--dsw-alias-label-primary,#fff)}",
+			".ctk-flag:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#4c8dff);outline-offset:0}",
+			".ctk-recent{display:flex;flex-direction:column;gap:1px;padding:4px 4px 6px;margin-bottom:2px;border-bottom:1px dashed var(--dsw-elevation-stroke-color,rgba(255,255,255,.1))}",
+			".ctk-recentHead{display:flex;align-items:center;justify-content:space-between;padding:0 4px 2px;font-size:10px;line-height:14px;letter-spacing:.04em;text-transform:uppercase;color:var(--dsw-alias-label-tertiary,#8b8f95)}",
+			".ctk-recentClear{border:0;background:transparent;padding:0;font:inherit;font-size:10px;line-height:14px;color:var(--dsw-alias-label-tertiary,#8b8f95);cursor:pointer}",
+			".ctk-recentClear:hover{color:var(--dsw-alias-label-primary,#e8eaed)}",
+			".ctk-recentItem{display:block;width:100%;padding:4px 6px;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-secondary,#b6bac0);font:inherit;font-size:12px;line-height:18px;text-align:left;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+			".ctk-recentItem:hover{background:var(--dsw-alias-bg-layer-2,rgba(255,255,255,.06));color:var(--dsw-alias-label-primary,#e8eaed)}",
 			".ctk-count{flex:none;min-width:44px;text-align:right;padding:0 2px;font-size:11px;line-height:16px;color:var(--dsw-alias-label-tertiary,#8b8f95);font-variant-numeric:tabular-nums;white-space:nowrap}",
 			".ctk-iconbtn{flex:none;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-secondary,#9aa0a6);cursor:pointer}",
 			".ctk-iconbtn:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2,rgba(255,255,255,.08));color:var(--dsw-alias-label-primary,#e8eaed)}",

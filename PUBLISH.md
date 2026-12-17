@@ -4,7 +4,7 @@
 
 > 本手册默认 Windows / PowerShell。macOS 设备的接入、测试与发布等价命令见 [NEW-DEVICE.md](./NEW-DEVICE.md)，脚本用 `scripts/publish.sh`。
 
-**当前发布状态（2026-12-17）**：**`dsh-search-switch-dyb@0.1.0` 已发布到 npm**（`registry.npmjs.org`，`latest`）；公开 GitHub 仓库 `https://github.com/LukeYzb/dsh-search-switch-dyb`（`dsh-plugin` topic 已加）；`0.1.0` 分支已合入 `main` 并保留（双击折叠、三行最小高度、搜索中状态、Ctrl+Shift+F 全局搜索、分批展示、搜索和布局设置与操控开关中心）；`npm pack` 9 个文件 / 38,652 字节；干净 Web profile 的 tarball 安装、`--dump-config`、宿主模块 import 与卸载均验证通过；macOS UI 已手动验收通过（DSH Desktop 0.15.0 / 核心 0.2.3-alpha.3）。**剩余**：GitHub 仓库创建满 1 天后提 `awesome-dsh-plugin` 收录 PR（第 4 节）；Windows 设备侧发布前确认。
+**当前发布状态（2026-12-17）**：**`dsh-search-switch-dyb@0.1.0` 已发布到 npm**（`registry.npmjs.org`，`latest`）；公开 GitHub 仓库 `https://github.com/LukeYzb/dsh-search-switch-dyb`（`dsh-plugin` topic 已加）；`0.1.0` 分支已合入 `main` 并保留（双击折叠、三行最小高度、搜索中状态、Ctrl+Shift+F 全局搜索、分批展示、搜索和布局设置与操控开关中心）；干净 Web profile 的 tarball 安装、`--dump-config`、宿主模块 import 与卸载均验证通过；macOS UI 已手动验收通过（DSH Desktop 0.15.0 / 核心 0.2.3-alpha.3）。**2026-12-17 追加**：搜索范围（会话目录 / 会话内容 / 会话全部）、区分大小写 / 整词 / 正则、最近搜索已完成并合入 `0.1.0` 与 `main`，版本升到 **`0.2.0`**（尚未发布 npm）；市场物料已更新（`assets/screenshots/` 0.2.0 新图、`assets/icon-256.png` 图标）。下一步：发 `0.2.0` → 仓库创建满 1 天后提 `awesome-dsh-plugin` 收录 PR（第 4 节）。
 
 我一共核查了四件事（2026-11-20，Windows 本机）：
 
@@ -49,7 +49,7 @@ git pull --rebase
 npm pack --dry-run
 ```
 
-预期：`index.js`、`client.js`、`cordis.patch.yml`、`icon.svg`、`locale/zh.json`、`locale/en.json`、`README.md`、`LICENSE`、`package.json` 共 9 个文件，二十来 KB，没有 `node_modules`、没有 `.devtest`。
+预期：`index.js`、`client.js`、`cordis.patch.yml`、`icon.svg`、`locale/zh.json`、`locale/en.json`、`README.md`、`LICENSE`、`package.json` 共 9 个文件，四十来 KB，没有 `node_modules`、没有 `.devtest`。
 
 > 依赖说明：宿主半边 `index.js` 用 `@deepseek-ai/schemastery` 声明四个开关的 `Config` schema，已写进 `dependencies`。本地是 `link:` 安装，pnpm 不会给它装依赖，所以开发时用插件目录里的 `node_modules/@deepseek-ai/schemastery` 目录联接指向 DSH 自带的那份（macOS 上 `node scripts/dev-link.mjs` 自动完成）；`npm pack` 会忽略 `node_modules`，发布后由 npm 正常安装。
 
@@ -96,6 +96,8 @@ scripts/publish.sh
 - 账号开了 2FA 会要一次一次性密码；CI 里发要 `--otp=`;
 - 非 scoped 包默认就是 public，`--access public` 可以不加；
 - 发布不可撤销（24 小时内可 `npm unpublish` 一次，之后只能发新版本）。
+- 新版本刚发出时 registry 可能先只显示 `0.0.0-stage` 占位（`latest` 暂时指向它），约 1–2 分钟后才挂上真实版本；这期间再 `npm publish` 会返回 409，不要重复发。回查：`npm view dsh-search-switch-dyb versions dist-tags --registry https://registry.npmjs.org`；
+- 发布 24 小时内 `dsh plugin add` 必须写明确版本（如 `dsh-search-switch-dyb@0.2.0`），否则 pnpm 会跳过太新的版本。
 
 ## 3. 代码仓库（GitHub）
 
@@ -122,8 +124,9 @@ DSH 没有官方商店，「发现」有两条路：
    name: LukeYzb/dsh-search-switch-dyb
    category: ui
    description:
-     en: 'Four switchable conversation UI tweaks for DeepSeek Harness: find in the current session, fuzzy @ candidates, drag the composer height, and left-aligned decision buttons.'
-     zh: '四个可单独开关的对话界面修正：当前会话搜索、@ 候选模糊匹配、拖动输入框高度、确认按钮靠左。'
+     en: 'Switchable conversation UI tweaks for DeepSeek Harness: find in this chat or every chat by title, content or both with case, whole-word and regex options plus recent searches, fuzzy @ candidates, a draggable composer height, pinned plugin switches, and left-aligned decision buttons.'
+     zh: '可单独开关的对话界面修正：当前会话 / 全部会话搜索（标题、内容或两者，区分大小写、整词、正则、最近搜索）、@ 候选模糊匹配、可拖动输入框高度、操控开关中心、确认按钮靠左。'
+   icon: https://raw.githubusercontent.com/LukeYzb/dsh-search-switch-dyb/main/assets/icon-256.png
    ```
    CI 自动检查：文件名必须由 `url` 推出（`owner__repo.yml`）、`url` 必须是 github.com、`category` 合法、`description.en` 必填单行、仓库声明 `dsh.bundle`、**仓库创建满 1 天**。不要手改 README，不要写 `npm:` 字段（npm 映射自动采集）。一个 PR 最多 3 条。可选 `icon:`（GitHub 托管的 PNG/JPG/WebP，**不收 SVG**）。
 3. **npm 搜索**：`keywords` 里已有 `dsh-plugin`、`dsh`、`deepseek-harness`。
@@ -144,7 +147,7 @@ macOS / Linux 同一条命令（shell 里直接跑即可）。
 
 ## 6. 版本与兼容
 
-- 版本策略：当前发布版本定为 **`0.1.0`**（`main` 与 `0.1.0` 分支同一版本，`0.1.0` 分支合入后保留）；之后只修 bug → 补丁号（`0.1.x`），加功能 → `0.2.0`。
+- 版本策略：npm 最新已发 **`0.1.0`**；本次功能（搜索范围 / 匹配选项 / 最近搜索）已按「加功能 → `0.2.0`」升到 **`0.2.0`**，等发布（`main` 与 `0.1.0` 分支同一版本，`0.1.0` 分支合入后保留）；之后只修 bug → 补丁号，加功能 → 次版本号。
 - `engines.dsh` 写的是 `>=0.2.2-rc.1 <0.3.0`：DSH 0.3 会有破坏性变更，到时候先在本机对着 0.3 跑一遍 `test/test-toolkit.js`、`test/test-full.js` 和真机，再放宽/收紧这个范围。
 - 依赖的宿主侧稳定面：`data-*` 属性、CSS 变量、四个 slot（`conversation.session.header.utilities` / `conversation.input.overlay` / `settings.section` / `settings.section.icon`）；操控开关中心另依赖 0.2.x 的 `configForms` 服务（读写其他插件的 Config）。宿主改 slot 名会直接让对应功能消失，但不会崩，属于可预期降级。
 

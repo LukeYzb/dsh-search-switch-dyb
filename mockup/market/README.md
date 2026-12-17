@@ -5,12 +5,30 @@
 ## 文件
 
 - `10-overview.zh.png` / `10-overview.en.png`：四个功能总览（确认按钮靠左、`@` 会话模糊、搜索、输入框高度）
-- `11-search.zh.png` / `11-search.en.png`：当前会话 + 全局搜索（`⌘F` / `⇧⌘F`、标题先出、搜索中行）
-- `12-settings.zh.png` / `12-settings.en.png`：「搜索和布局」设置分区 + 操控开关中心（本地搜索 / AI 兜底）
+- `11-search.zh.png` / `11-search.en.png`：当前会话 + 全局搜索（`⌘F` / `⇧⌘F`、会话目录 / 内容 / 全部、Aa / W / .*、标题先出、搜索中行）
+- `12-settings.zh.png` / `12-settings.en.png`：「搜索和布局」设置分区 + 操控开关中心
 
 ## 生成源
 
-`market.html` 是唯一生成源，`?view=overview|search|settings&lang=zh|en`。
+`market.html` 是唯一生成源（当前标 `0.2.0`），`?view=overview|search|settings&lang=zh|en`。
+
+Windows（Edge/Chrome 均可）：
+
+```powershell
+$edge = "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
+$base = ([System.Uri](Resolve-Path "mockup\market\market.html")).AbsoluteUri
+foreach ($view in "overview","search","settings") {
+  $num = @{overview="10-overview";search="11-search";settings="12-settings"}[$view]
+  foreach ($lang in "zh","en") {
+    & $edge --headless=new --disable-gpu --hide-scrollbars --no-first-run `
+      --user-data-dir="$PWD\.tmp-edge-profile" `
+      --force-device-scale-factor=2 --window-size=1600,900 `
+      --screenshot="$PWD\assets\screenshots\$num.$lang.png" "$base?view=$view&lang=$lang"
+  }
+}
+```
+
+macOS：
 
 ```bash
 CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
