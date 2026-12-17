@@ -413,7 +413,7 @@ window.__ModuleLoader__.load({
 		const FALLBACK = {
 			"settings.title": "dsh-conversation-toolkit-dyb",
 			"settings.nav": "搜索和布局",
-			"settings.description": "四个内置功能可以单独开关；右上角「+」还能把别的插件已有的开关挂到这里。",
+			"settings.description": "内置功能的开关；右上角「+」还能把别的插件已有的开关挂到这里。",
 			"settings.search": "搜索当前会话",
 			"settings.searchHint": "会话头部的放大镜按钮；Ctrl+F 搜本会话，Ctrl+Shift+F 搜全部会话",
 			"settings.fuzzy": "模糊匹配",
@@ -473,7 +473,7 @@ window.__ModuleLoader__.load({
 		const ZH = {
 			"settings.title": "dsh-conversation-toolkit-dyb",
 			"settings.nav": "搜索和布局",
-			"settings.description": "四个内置功能可以单独开关；右上角「+」还能把别的插件已有的开关挂到这里。",
+			"settings.description": "内置功能的开关；右上角「+」还能把别的插件已有的开关挂到这里。",
 			"settings.search": "搜索当前会话",
 			"settings.searchHint": "会话头部的放大镜按钮；Ctrl+F 搜本会话，Ctrl+Shift+F 搜全部会话",
 			"settings.fuzzy": "模糊匹配",
@@ -533,7 +533,7 @@ window.__ModuleLoader__.load({
 		const EN = {
 			"settings.title": "dsh-conversation-toolkit-dyb",
 			"settings.nav": "Search & Layout",
-			"settings.description": "Toggle the four built-in tweaks; the + button pins switches that already exist in other plugins.",
+			"settings.description": "Built-in feature switches; the + button pins switches that already exist in other plugins.",
 			"settings.search": "Find in this conversation",
 			"settings.searchHint": "The magnifier in the session header; Ctrl+F for this chat, Ctrl+Shift+F for all chats",
 			"settings.fuzzy": "Fuzzy matching",
