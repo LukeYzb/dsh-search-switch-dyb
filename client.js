@@ -1,4 +1,4 @@
-/**
+﻿/**
  * dsh-conversation-toolkit-dyb — 一个插件，四个可单独开关的对话界面修正。
  *
  * 1. 搜索当前会话：会话头部放大镜 / Ctrl+F（macOS ⌘F），左上角落出搜索面板（可拖高度）。
@@ -6,7 +6,7 @@
  * 3. 拖动调整输入框高度：输入框上沿把手，最小三行、最大 500px；双击横条折叠/展开。
  * 4. 确认按钮靠左：审批 / 提问 / 计划确认卡片的操作按钮从右下角挪到左下角。
  *
- * 设置：设置 → 通用 → 「dsh-conversation-toolkit-dyb」一行四个开关，存 localStorage
+ * 设置：设置 → 独立分区「dsh-conversation-toolkit-dyb」（四个开关 + 恢复默认），存 localStorage
  * （key: dsh.conversation-toolkit:v1），改完立即生效、无需刷新。
  *
  * 四个功能彼此独立：关掉哪个就卸掉哪个的 DOM / CSS，不碰宿主代码。
@@ -247,7 +247,7 @@ window.__ModuleLoader__.load({
 		// ============================================================
 		const FALLBACK = {
 			"settings.title": "dsh-conversation-toolkit-dyb",
-			"settings.description": "三个功能可以单独开关，改动立即生效。",
+			"settings.description": "四个功能可以单独开关，改动立即生效。",
 			"settings.search": "搜索当前会话",
 			"settings.searchHint": "会话头部的放大镜按钮；Ctrl+F 搜本会话，Ctrl+Shift+F 搜全部会话",
 			"settings.fuzzy": "模糊匹配",
@@ -296,7 +296,7 @@ window.__ModuleLoader__.load({
 
 		const ZH = {
 			"settings.title": "dsh-conversation-toolkit-dyb",
-			"settings.description": "三个功能可以单独开关，改动立即生效。",
+			"settings.description": "四个功能可以单独开关，改动立即生效。",
 			"settings.search": "搜索当前会话",
 			"settings.searchHint": "会话头部的放大镜按钮；Ctrl+F 搜本会话，Ctrl+Shift+F 搜全部会话",
 			"settings.fuzzy": "模糊匹配",
@@ -345,7 +345,7 @@ window.__ModuleLoader__.load({
 
 		const EN = {
 			"settings.title": "dsh-conversation-toolkit-dyb",
-			"settings.description": "Three independent switches; changes apply immediately.",
+			"settings.description": "Four switchable tweaks; changes apply immediately.",
 			"settings.search": "Find in this conversation",
 			"settings.searchHint": "The magnifier in the session header; Ctrl+F for this chat, Ctrl+Shift+F for all chats",
 			"settings.fuzzy": "Fuzzy matching",
@@ -2176,7 +2176,7 @@ window.__ModuleLoader__.load({
 		// ============================================================
 		// 设置行
 		// ============================================================
-		function ToolkitRow(props) {
+		function ToolkitSection(props) {
 			const t = React.useMemo(() => translator(props.t), [props.t]);
 			const settings = useSettings();
 
@@ -2315,12 +2315,12 @@ window.__ModuleLoader__.load({
 		].join("\n");
 
 		const ROW_CSS = [
-			".ctk-settings{border-bottom:.5px solid var(--dsw-alias-border-l2,rgba(255,255,255,.1));display:flex;flex-direction:column;gap:10px;padding:16px 0}",
+			".ctk-settings{display:flex;flex-direction:column;gap:14px;padding:20px 0 24px;max-width:760px}",
 			".ctk-head{display:flex;flex-direction:column;gap:4px;min-width:0}",
-			".ctk-title{color:var(--dsw-alias-label-primary,#e8eaed);font-size:14px;font-weight:400;line-height:22px}",
+			".ctk-title{color:var(--dsw-alias-label-primary,#e8eaed);font-size:16px;font-weight:500;line-height:24px}",
 			".ctk-desc{color:var(--dsw-alias-label-tertiary,#8b8f95);font-size:12px;line-height:18px}",
 			".ctk-items{display:flex;flex-direction:column;gap:2px}",
-			".ctk-item{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:6px 0;min-width:0}",
+			".ctk-item{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:8px 0;min-width:0}",
 			".ctk-itemText{display:flex;flex-direction:column;gap:2px;min-width:0}",
 			".ctk-itemLabel{color:var(--dsw-alias-label-primary,#e8eaed);font-size:13px;line-height:20px}",
 			".ctk-itemHint{color:var(--dsw-alias-label-tertiary,#8b8f95);font-size:11px;line-height:16px}",
@@ -2505,17 +2505,28 @@ window.__ModuleLoader__.load({
 				),
 			);
 
-			ctx.slots.inject("settings.general.item", () =>
+			// 设置 → 独立分区（不再塞在「通用」里的一行）
+			ctx.slots.inject("settings.section", () =>
 				ctx.slots.register(
 					{
-						name: "settings.general.item",
+						name: "settings.section",
 						id: "conversation-toolkit-dyb",
-						order: 12,
+						order: 46,
+						label: () => translate("settings.title"),
 						locale: NS,
 						inject: () => ({}),
 					},
-					ToolkitRow,
+					ToolkitSection,
 				),
+			);
+
+			// 设置侧栏里的导航图标（没有图标时宿主会退回齿轮）
+			ctx.slots.inject("settings.section.icon", () =>
+				ctx.slots.register({ name: "settings.section.icon", id: "conversation-toolkit-dyb" }, (owner) => {
+					const icon =
+						primitives.IconSlidersTwoOutlineRegular ?? primitives.IconSearchOutlineRegular;
+					return h(icon, { size: owner !== null && owner !== undefined && owner.size ? owner.size : 16 });
+				}),
 			);
 		}
 

@@ -198,6 +198,7 @@ async function runDomSuite() {
 	}
 	const primitives = {
 		IconSearchOutlineRegular: Icon,
+		IconSlidersTwoOutlineRegular: Icon,
 		IconChevronUpOutlineRegular: Icon,
 		IconChevronDownOutlineRegular: Icon,
 		IconCloseOutlineRegular: Icon,
@@ -353,7 +354,9 @@ async function runDomSuite() {
 	check("en dictionary registered", Boolean(dictionaries.en?.["settings.title"]));
 	check("header slot", Boolean(slots["conversation.session.header.utilities"]));
 	check("composer overlay slot", Boolean(slots["conversation.input.overlay"]));
-	check("settings slot", Boolean(slots["settings.general.item"]));
+	check("settings section slot", Boolean(slots["settings.section"]));
+	check("settings section icon slot", Boolean(slots["settings.section.icon"]));
+	check("settings row no longer in general", !slots["settings.general.item"]);
 	check(
 		"header entry id namespaced",
 		slots["conversation.session.header.utilities"].config.id === "conversation-toolkit-dyb.find",
@@ -371,7 +374,7 @@ async function runDomSuite() {
 	console.log("# C. 设置行");
 	const settingsHost = document.getElementById("settings-host");
 	const settingsRoot = ReactDOMClient.createRoot(settingsHost);
-	settingsRoot.render(React.createElement(slots["settings.general.item"].component, { t }));
+	settingsRoot.render(React.createElement(slots["settings.section"].component, { t }));
 	await tick(120);
 	const row = settingsHost.querySelector(".ctk-settings");
 	check("row rendered", row !== null);
@@ -869,7 +872,7 @@ async function runDomSuite() {
 	const host2 = document.createElement("div");
 	document.body.appendChild(host2);
 	const root2 = ReactDOMClient.createRoot(host2);
-	root2.render(React.createElement(slots2["settings.general.item"].component, { t }));
+	root2.render(React.createElement(slots2["settings.section"].component, { t }));
 	await tick(120);
 	const secondSwitch = host2.querySelectorAll('[role="switch"]')[1];
 	check(

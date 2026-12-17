@@ -1,4 +1,4 @@
-# dsh-conversation-toolkit-dyb
+﻿# dsh-conversation-toolkit-dyb
 
 > 名字后缀 `-dyb` = 大尾巴（山东话读 yǐ bā），作者所有插件统一的后缀。
 
@@ -78,7 +78,7 @@
 
 ## 设置
 
-**设置 → 通用 → dsh-conversation-toolkit-dyb**，一行四个开关 + 一个「恢复默认」，改完立即生效（不用保存、不用刷新）。
+**设置 → dsh-conversation-toolkit-dyb**（独立分区，不再挤在「通用」里），四个开关 + 一个「恢复默认」，改完立即生效（不用保存、不用刷新）。
 
 开关存在**宿主的插件配置**里（`Config` schema，四个 `.volatile()` 布尔字段），所以同一个 profile 换浏览器也是一致的；宿主配置读不到时自动退回 `localStorage`，第一次接上宿主时会把本地已有的值推上去。`localStorage` 仍作为即时渲染的缓存。
 

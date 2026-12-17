@@ -127,6 +127,7 @@ function Switch(props) {
 }
 const primitives = {
 	IconSearchOutlineRegular: Icon,
+	IconSlidersTwoOutlineRegular: Icon,
 	IconChevronUpOutlineRegular: Icon,
 	IconChevronDownOutlineRegular: Icon,
 	IconCloseOutlineRegular: Icon,
@@ -216,7 +217,21 @@ const primitives = {
 	check("en dictionary registered", Boolean(dictionaries.en && dictionaries.en["settings.title"]));
 	check("header slot registered", Boolean(slots["conversation.session.header.utilities"]));
 	check("composer overlay slot registered", Boolean(slots["conversation.input.overlay"]));
-	check("settings row slot registered", Boolean(slots["settings.general.item"]));
+	check("settings section slot registered", Boolean(slots["settings.section"]));
+	check("settings section icon registered", Boolean(slots["settings.section.icon"]));
+	check(
+		"settings section id",
+		slots["settings.section"] !== undefined && slots["settings.section"].config.id === "conversation-toolkit-dyb",
+		slots["settings.section"] && slots["settings.section"].config.id,
+	);
+	check(
+		"settings section label resolves",
+		typeof slots["settings.section"].config.label === "function"
+			? slots["settings.section"].config.label() === "dsh-conversation-toolkit-dyb"
+			: slots["settings.section"].config.label === "dsh-conversation-toolkit-dyb",
+		typeof slots["settings.section"].config.label === "function" ? slots["settings.section"].config.label() : slots["settings.section"].config.label,
+	);
+	check("no longer a general-settings row", !slots["settings.general.item"]);
 	check(
 		"header slot id namespaced",
 		slots["conversation.session.header.utilities"].config.id === "conversation-toolkit-dyb.find",
@@ -241,7 +256,7 @@ const primitives = {
 	console.log("# settings row");
 	const settingsHost = document.getElementById("settings-host");
 	const settingsRoot = ReactDOMClient.createRoot(settingsHost);
-	const RowComponent = slots["settings.general.item"].component;
+	const RowComponent = slots["settings.section"].component;
 	settingsRoot.render(React.createElement(RowComponent, { t }));
 	await tick(80);
 	const row = settingsHost.querySelector(".ctk-settings");
