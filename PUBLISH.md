@@ -129,6 +129,8 @@ DSH 没有官方商店，「发现」有两条路：
    icon: https://raw.githubusercontent.com/LukeYzb/dsh-search-switch-dyb/main/assets/icon-256.png
    ```
    CI 自动检查：文件名必须由 `url` 推出（`owner__repo.yml`）、`url` 必须是 github.com、`category` 合法、`description.en` 必填单行、仓库声明 `dsh.bundle`、**仓库创建满 1 天**。不要手改 README，不要写 `npm:` 字段（npm 映射自动采集）。一个 PR 最多 3 条。可选 `icon:`（GitHub 托管的 PNG/JPG/WebP，**不收 SVG**）。
+
+   PR 用仓库自带的 `.github/pull_request_template.md` 勾选清单；「仓库满 1 天」这一项在未满时会红叉，但 gate 结论会自动重跑（不需要推空提交）——按我们的创建时间（2026-12-17 15:52 北京时间），最早 2026-12-18 15:52 自动转绿。截图不走 PR：仓库根目录的 `screenshots.json` 列出 1–8 张图（本仓库已加 6 张），市场卡片自动读取。
 3. **npm 搜索**：`keywords` 里已有 `dsh-plugin`、`dsh`、`deepseek-harness`。
 
 不建议做的：刷星、重复发同功能包。目录站有自动化审计，重复提交会掉可信度。
