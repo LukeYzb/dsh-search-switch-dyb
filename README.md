@@ -2,7 +2,9 @@
 
 > 名字后缀 `-dyb` = 大尾巴（山东话读 yǐ bā），作者所有插件统一的后缀。
 
-**对话界面修正包**，不是一个搜索全家桶。一个插件、设置里一行开关，装完只在四处动刀，全部可单独关掉；「+」还能把别的插件已有的开关挂到设置分区里。
+**为更合适做出调试。** 以开关控制搜索和布局的界面，包含其他插件已有的开关：一个插件、设置里一行开关，装完只在四处动刀，全部可单独关掉；「+」还能把别的插件已有的开关挂到设置分区里。
+
+*Switched to fit better: a switch-controlled search and layout UI for DeepSeek Harness, including switches from other plugins.*
 
 ## 截图
 

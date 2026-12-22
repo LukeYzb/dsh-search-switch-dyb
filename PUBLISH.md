@@ -4,7 +4,7 @@
 
 > 本手册默认 Windows / PowerShell。macOS 设备的接入、测试与发布等价命令见 [NEW-DEVICE.md](./NEW-DEVICE.md)，脚本用 `scripts/publish.sh`。
 
-**当前发布状态（2026-12-17）**：**`dsh-search-switch-dyb@0.2.0` 已发布到 npm**（`registry.npmjs.org`，`latest`；`0.1.0` 保留）；公开 GitHub 仓库 `https://github.com/LukeYzb/dsh-search-switch-dyb`（`dsh-plugin` topic 已加）；`main`、旧 `0.1.0` 与开发分支 `0.2.0` 同一提交；干净 Web profile 的 tarball 安装、`--dump-config`、宿主模块 import 与卸载均验证通过；macOS UI 已手动验收通过（DSH Desktop 0.15.0 / 核心 0.2.3-alpha.3）。0.2.0 新增：搜索范围（会话目录 / 会话内容 / 会话全部）、区分大小写 / 整词 / 正则、最近搜索、中英字典修复；市场物料已更新（`assets/screenshots/` 0.2.0 新图、`assets/icon-256.png` 图标）。**剩余**：仓库创建满 1 天后（2026-12-18 15:52 之后）提 `awesome-dsh-plugin` 收录 PR（第 4 节）。
+**当前发布状态（2026-12-22 更新）**：**`dsh-search-switch-dyb@0.2.0` 已发布到 npm**（`registry.npmjs.org`，`latest`；`0.1.0` 保留）；公开 GitHub 仓库 `https://github.com/LukeYzb/dsh-search-switch-dyb`（`dsh-plugin` topic 已加）；`main`、旧 `0.1.0` 与开发分支 `0.2.0` 同一提交；干净 Web profile 的 tarball 安装、`--dump-config`、宿主模块 import 与卸载均验证通过；macOS UI 已手动验收通过（DSH Desktop 0.15.0 / 核心 0.2.3-alpha.3）。0.2.0 新增：搜索范围（会话目录 / 会话内容 / 会话全部）、区分大小写 / 整词 / 正则、最近搜索、中英字典修复；市场物料已更新（`assets/screenshots/` 0.2.0 新图、`assets/icon-256.png` 图标）。**收录与文案**：`awesome-dsh-plugin` 收录 PR #24227 已于 2026-12-18 合并（条目上线）；2026-12-22 宣传语改为「Switched to fit better / 为更合适做出调试」，市场条目更新 PR #25390（只改 `data/plugins/…yml` 描述）；README / GitHub About / package.json / locale 同步，截图与 mockup 未动；**npm 0.2.0 不重发（npm 页面仍是旧文案）**。
 
 我一共核查了四件事（2026-11-20，Windows 本机）：
 
@@ -124,8 +124,8 @@ DSH 没有官方商店，「发现」有两条路：
    name: LukeYzb/dsh-search-switch-dyb
    category: ui
    description:
-     en: 'Switchable conversation UI tweaks for DeepSeek Harness: find in this chat or every chat by title, content or both with case, whole-word and regex options plus recent searches, fuzzy @ candidates, a draggable composer height, pinned plugin switches, and left-aligned decision buttons.'
-     zh: '可单独开关的对话界面修正：当前会话 / 全部会话搜索（标题、内容或两者，区分大小写、整词、正则、最近搜索）、@ 候选模糊匹配、可拖动输入框高度、操控开关中心、确认按钮靠左。'
+     en: 'Switched to fit better: a switch-controlled search and layout UI for DeepSeek Harness, including switches from other plugins — find in this chat or every chat by title, content or both with case, whole-word and regex options plus recent searches, fuzzy @ candidates, a draggable composer height, and left-aligned decision buttons.'
+     zh: '为更合适做出调试：以开关控制搜索和布局的界面，包含其他插件已有的开关——当前会话 / 全部会话搜索（标题、内容或两者，区分大小写、整词、正则、最近搜索）、@ 候选模糊匹配、可拖动输入框高度、确认按钮靠左。'
    icon: https://raw.githubusercontent.com/LukeYzb/dsh-search-switch-dyb/main/assets/icon-256.png
    ```
    CI 自动检查：文件名必须由 `url` 推出（`owner__repo.yml`）、`url` 必须是 github.com、`category` 合法、`description.en` 必填单行、仓库声明 `dsh.bundle`、**仓库创建满 1 天**。不要手改 README，不要写 `npm:` 字段（npm 映射自动采集）。一个 PR 最多 3 条。可选 `icon:`（GitHub 托管的 PNG/JPG/WebP，**不收 SVG**）。
