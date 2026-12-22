@@ -1,10 +1,10 @@
 # dsh-search-switch-dyb
 
+中文 | [English](#english)
+
 > 名字后缀 `-dyb` = 大尾巴（山东话读 yǐ bā），作者所有插件统一的后缀。
 
 **为更合适做出调试。** 以开关控制搜索和布局的界面，包含其他插件已有的开关：一个插件、设置里一行开关，装完只在四处动刀，全部可单独关掉；「+」还能把别的插件已有的开关挂到设置分区里。
-
-*Switched to fit better: a switch-controlled search and layout UI for DeepSeek Harness, including switches from other plugins.*
 
 ## 截图
 
@@ -15,8 +15,6 @@
 | 搜索：当前会话 / 全部会话（目录 / 内容 / 全部、大小写 / 整词 / 正则） | 设置分区 + 操控开关中心 |
 |---|---|
 | ![搜索](https://raw.githubusercontent.com/LukeYzb/dsh-search-switch-dyb/main/assets/screenshots/11-search.zh.png) | ![设置](https://raw.githubusercontent.com/LukeYzb/dsh-search-switch-dyb/main/assets/screenshots/12-settings.zh.png) |
-
-English: [overview](https://raw.githubusercontent.com/LukeYzb/dsh-search-switch-dyb/main/assets/screenshots/10-overview.en.png) · [search](https://raw.githubusercontent.com/LukeYzb/dsh-search-switch-dyb/main/assets/screenshots/11-search.en.png) · [settings](https://raw.githubusercontent.com/LukeYzb/dsh-search-switch-dyb/main/assets/screenshots/12-settings.en.png)
 
 ## 分支模型
 
@@ -169,6 +167,181 @@ Windows 上照 [PUBLISH.md](./PUBLISH.md) 第 1 节的 PowerShell 命令装测�
 改 `client.js`（客户端）后，rc.5 的 `client-hmr` 每 0.5 秒轮询一次 bundle，已打开的页面会自动热替换，刷新页面也能拿到新版本；页面没反应时再重启 DSH。改 `index.js`（宿主半边的 `Config`）、`cordis.patch.yml` 或 `package.json` 后，重启 DSH（或在插件页把该插件关再开）再验证。`hmr.root` 只覆盖宿主侧源码模块，不负责客户端 bundle。
 
 发布（macOS）用 `scripts/publish.sh`，参数与 `scripts/publish.ps1` 对齐：
+
+```bash
+scripts/publish.sh --dry-run
+scripts/publish.sh
+```
+
+## English
+
+[中文](#dsh-search-switch-dyb) | English
+
+> The `-dyb` suffix in the name means "big tail" (pronounced yǐ bā in the Shandong dialect); all of the author's plugins share it.
+
+**Switched to fit better.** A switch-controlled search and layout UI for DeepSeek Harness, including switches from other plugins: one plugin, one row of switches in Settings, touching only four places after install, each of which can be turned off on its own; the "+" button can also pin switches that already exist in other plugins into the settings section.
+
+### Screenshots
+
+Illustrative mockups (`assets/screenshots/`, one set in Chinese and one in English, 3200×1800; absolute URLs are used so the images also show up on npm):
+
+![Overview](https://raw.githubusercontent.com/LukeYzb/dsh-search-switch-dyb/main/assets/screenshots/10-overview.en.png)
+
+| Search: this chat / all chats (titles / content / all, case / whole word / regex) | Settings section + switch hub |
+|---|---|
+| ![Search](https://raw.githubusercontent.com/LukeYzb/dsh-search-switch-dyb/main/assets/screenshots/11-search.en.png) | ![Settings](https://raw.githubusercontent.com/LukeYzb/dsh-search-switch-dyb/main/assets/screenshots/12-settings.en.png) |
+
+### Branch model
+
+| Branch | Purpose | Version |
+|---|---|---|
+| `main` | **Release branch**: the default branch; release packages are built from it (`0.2.0` merged) | 0.2.0 |
+| `0.2.0` | **Windows / macOS compatible development branch**: both devices pull, develop and verify here; kept after merging into `main` | 0.2.0 |
+| `0.1.0` | Old development branch (kept for history, no longer updated) | 0.2.0 |
+
+- Release packages are built from the repository root on `main`;
+- Daily flow: develop on `0.2.0` / verify on the macOS device → merge into `main` once verified (`0.2.0` is kept as the development/verification branch);
+- The `snbc_win`, `mac` and `publish` branches are deprecated and deleted; don't push to them;
+- For setting up a new macOS device, see [NEW-DEVICE.md](./NEW-DEVICE.md).
+
+### Two headline features (nothing equivalent on the market)
+
+**1. Decision buttons on the left** — approval, question and plan-review cards are the three kinds of "waiting for your judgement" cards; their action buttons have always sat in the bottom-right corner, far from where the content starts. The plugin moves the button group to the bottom-left:
+
+```
+Before                                 After
+┌──────────────────────────────┐       ┌──────────────────────────────┐
+│ Waiting for approval         │       │ Waiting for approval         │
+│ Tool Pwsh requests elevation │       │ Tool Pwsh requests elevation │
+│               [Deny] [Allow] │       │ [Deny] [Allow]               │
+└──────────────────────────────┘       └──────────────────────────────┘
+```
+
+- Approval cards (`[data-approval-key]`): the button row gets `justify-content:flex-start`;
+- Question cards (`[data-question-key]`): the footer gets `row-reverse`, so the buttons go to the far left and the page counter stays on the far right;
+- Plan-review cards (`[data-plan-review-key]`): reversed the same way.
+
+**2. Fuzzy matching for session candidates in `@`** — the host already scores file candidates by subsequence, but the **session candidates** under `@` only do per-field `includes`, so out-of-order, multi-word or slightly misspelled queries find nothing. The plugin wraps the `@` source's `candidates` and adds fuzzy hits, prefixing their description with "Near ·" so you can tell the plugin added them. File candidates are left untouched.
+
+### The other two (alternatives exist, but our take is handier)
+
+**3. Find in the current chat** — `Ctrl+F` / macOS `⌘F` / the magnifier in the session header; the panel opens at the top-left of the content area, and **its bottom edge can be dragged to resize**; **double-clicking the bottom bar collapses it to the minimum height and double-clicking again restores it**; `Esc` (while the bar is focused) resets it to 320px. Double-clicking the panel body does nothing (it doesn't interfere with selecting text or clicking results).
+
+- Exact hits first; when "Fuzzy matching" is on, near matches with at most 5 characters between characters are appended and tagged "Near";
+- Hits inside collapsed content expand automatically (a `beforematch` event is dispatched so the host expands it and we can scroll there);
+- Highlights use the CSS Custom Highlight API; no nodes are inserted into the React-managed DOM;
+- **History loading**: when nothing is found, it automatically pages 3 older pages and searches again; you can also click "Load earlier messages and search" at the bottom of the panel to page 5 more (through the host's `inputActions.loadOlder`; it stops when no new content arrives);
+- One text node counts as one result; whitespace-separated words must all hit the same node;
+- **Search scope**: besides the "This chat / All chats" mode, the panel has three scopes: "Chat titles / Chat content / All" — titles match only session titles and paths, content searches only message bodies, All searches both (defaults: "All" in global mode, "Content" in this-chat mode). In global mode "Chat titles" does not call the host index and returns results locally right away;
+- **Match options**: `Aa` case-sensitive, `W` whole word (only ASCII letters, digits and underscore count as word characters; Chinese is unaffected), `.*` regex (the whole query is the pattern; an invalid pattern shows "Invalid regular expression"); the three options are stored in the browser (`dsh.conversation-toolkit:find-flags`) and persist across openings; fuzzy matching is not applied in regex mode;
+- **Recent searches**: when the query is empty, the top of the result area lists the last 8 searches (recorded on Enter / clicking a result / closing the panel; `dsh.conversation-toolkit:find-recent`); click one to fill it in and search again, or clear them all;
+- **Host index limitation**: global "Chat content" goes through the host's literal index, so case / whole word / regex only apply to "Chat titles" and the local find in the current chat; with regex on, the global content part is not queried (the panel shows a note at the bottom) — switch the scope to "Chat titles" to use regex on session titles / paths;
+- **"Searching…"**: while debouncing, paging history or waiting for a global request, an animated "Searching…" row stays at the bottom of the result list and disappears when done; when results stream in batches it always stays last.
+
+**Streaming results** (don't wait for "all results"):
+
+- Global search: after typing, session title / path matches show **immediately** (computed locally), and host message hits are prepended once they arrive (deduplicated per session; title rows carry a "Title match" tag); while the request is pending, "Searching…" stays at the last row;
+- In-chat search: when 0 results triggers history paging, it **rescans after every page** and shows results as soon as a page hits, then stops paging (no longer waiting for all 3 pages);
+- The manual "Load earlier messages and search" also emits results page by page.
+
+**Global search (`Ctrl+Shift+F` / macOS `⇧⌘F`)** — search every chat at once:
+
+- Uses the host's session-search index `ctx.sessions.search(query, signal)` (no DOM scanning of its own), which returns `{ sessionId, snippet }`;
+- Each row shows the session title (from `displayTitle` in `ctx.sessions.list`) plus the matching snippet (keywords highlighted in yellow);
+- Clicking a result → `ctx.uiWorkspace.openSession(sessionId)` opens that session and carries the query over to open the local search automatically (the mode button in the panel's title bar switches between "This chat / All chats"; the scope buttons next to it pick chat titles / chat content / all);
+- Global search is the host's **literal** index query (the fuzzy switch does not apply); when `hasMore`, the bottom hints "More results exist — try a more specific phrase";
+- "Searching…" covers slow results, and requests can be interrupted (new input `abort`s the previous one).
+
+> **Depends on the host's session full-text index (opt-in)**: `Ctrl+Shift+F` uses the host's `ctx.sessions.search`. The DSH base sets `session-query-sqlite`'s `openAt` to `never` by default (full-text search off). In that case the panel shows that the session full-text index is disabled and **falls back to session title / path matching**; to search message content, add this to the profile's `cordis.patch.yml` (or change `openAt` from `never` to `first-search`):
+>
+> ```yaml
+> - id: session-query-sqlite
+>   name: '@deepseek-ai/dsh-session-query-sqlite'
+>   config:
+>     path: ':memory:'        # or a persistent .db path
+>     openAt: first-search
+> ```
+>
+> Restart (or wait for the config layer to refresh) afterwards. The optional bundle `@deepseek-ai/dsh-experimental-session-search` does the same thing.
+
+**4. Drag to resize the composer** — a handle on the composer's top edge, **minimum three lines, maximum 500px** (dragging to the bottom is the collapsed height); drag / arrow keys (`Shift` ×4) / `Esc` to reset; the height is remembered in the browser.
+
+**Double-clicking the bar on the composer's top edge = collapse to three lines**; double-click again to restore the state before collapsing (a pinned height returns to that height, auto-grow returns to auto), and repeated double-clicks toggle it. This works for every composer (main chat, sub-chats). Double-clicking the composer body, the send button, attachment chips or menus does not trigger it — double-click selection is unaffected.
+
+### Settings
+
+**Settings → Search & Layout** (its own section, no longer squeezed into "General"): four switches plus "Reset to defaults"; changes take effect immediately (no save, no refresh).
+
+The switches live in the **host's plugin config** (the `Config` schema, four `.volatile()` boolean fields), so the same profile behaves the same across browsers; when the host config is unavailable the plugin falls back to `localStorage`, and the first time it connects to the host it pushes the local values up. `localStorage` is kept as an immediate-render cache.
+
+The **"+"** at the top-right of the section header can pin **boolean switches that already exist in other plugins' Config** here (it only adds another place to call them; it doesn't change their behaviour):
+
+- The collapsible "Existing plugin switches" list below can be fuzzy-searched (label / description / plugin id / key); click an item to add it to "Added switches";
+- Added switches read and write the source plugin's Config directly (`ctx.configForms`) and follow changes from the source;
+- The added list is stored in `localStorage` (`dsh.conversation-toolkit:pins`), and its collapsed state is stored locally too.
+
+### Install
+
+Released version (npm):
+
+```bash
+dsh plugin --profile web add dsh-search-switch-dyb --registry https://registry.npmjs.org
+```
+
+Local / source install (the release branch is wired in as a `link:`):
+
+```bash
+git clone --branch main https://github.com/LukeYzb/dsh-search-switch-dyb.git
+cd dsh-search-switch-dyb
+dsh plugin --profile web add "$PWD" --registry https://registry.npmjs.org
+node scripts/dev-link.mjs        # lets the host half and the tests resolve @deepseek-ai/schemastery
+```
+
+On macOS dev machines, replace `--branch main` with `--branch 0.2.0` (the Windows / macOS compatible development branch; both devices pull from it); `snbc_win` and `mac` are deleted. `dev-link.mjs` is only needed for local `link:` installs or running tests; installing from npm resolves dependencies normally and doesn't need it.
+
+You can also pick this directory in "Settings → Plugins → Add plugin"; same result. After installing, refresh the page or restart DSH; rc.5's client-hmr pushes newly enabled plugin graphs to open pages, but changes to the host half (`index.js` etc.) still need a restart or re-enabling the plugin (see "Development"). Full device checklist: [NEW-DEVICE.md](./NEW-DEVICE.md).
+
+Requires `dsh >= 0.2.2-rc.1 < 0.3.0` and the Web GUI. No build step, no network, no model calls.
+
+### Implementation notes
+
+- `client.js` is a single file: each of the four features is independent, and turning one off removes its DOM / CSS;
+- The two drags (find panel bottom edge, composer top edge) share one `useVerticalDrag` (pointer capture + clamping + double-click reset + arrow keys);
+- The panel follows the conversation area (`ResizeObserver` + window resize), with no polling; no px badge is shown while dragging;
+- Selectors rely only on stable `data-*` attributes + CSS Module class suffixes (`*="actionRow"` / `*="footerActions"` / `*="footer"`);
+- The candidates for "+ Add switch" come from `ctx.configForms.describe()` (top-level boolean fields of the host's plugin Configs, label from the schema description); reads and writes go through `configForms.get(ns).set()`. `index.js` still only has `Config` and an empty `apply`, and exposes no routes.
+
+### Verified / not verified
+
+The `test/` directory is a jsdom + React 18 test bench; the two scripts pass **81 + 223 checks** (including a zh/en dictionary key-mirror check):
+
+- `test/test-toolkit.js` (81 checks): module shape, four slots, four style parts; the four switches + reset in the settings row; DOM/CSS changes when each feature is turned off; search (exact + within-5-characters fuzzy, multiple words, collapsed expansion, panel drag and memory); history loading; `@` fuzzy matching.
+- `test/test-full.js` (223 checks): zh/en dictionary key mirror (so missing keys in the Chinese UI don't fall back to English), "Searching…" state, streaming results (titles first / results as soon as a page hits), Ctrl+Shift+F global search (session titles / opening sessions / hasMore / title fallback when the index is off); search scope (titles / content / all × this chat / all chats), case / whole word / regex, recent searches and option persistence; package metadata and publish shape; host `Config` schema; host config precedence and old-key migration; 5/6-character gap boundaries; highlight span counts; switch matrix; composer height and the three-line minimum; double-click collapse/restore and dragging while collapsed; double-click collapse of the find panel; decision button styles; timing with 300 messages; reset writing to the host; the switch hub (candidate enumeration / fuzzy filtering / collapse / add-remove-toggle / added-list restore / zh-en UI copy).
+
+The real browser look and feel has been manually verified by the user on macOS (2026-12-17, DSH Desktop 0.15.0 / core 0.2.3-alpha.3, Node 24.21); a clean-profile tarball install and uninstall flow has been verified too. Windows-side verification is done on a Windows device.
+
+### Known fragile points
+
+The `@` half depends on `live.sources` on the `ctx.inputTriggers` instance (a TS `private` field that is a plain property at runtime). If the host switches to `#private`, **only `@` fuzzy matching** silently stops working; search is unaffected. The fallback is to patch `ctx.remote.sessionReferenceResolver.candidates`.
+
+### Development
+
+`main` is the release branch and `0.2.0` is the Windows / macOS compatible development branch; both share version `0.2.0` (the old `0.1.0` branch is kept, and npm's latest is `0.2.0` too). Current features: double-click collapse, three-line minimum height, "Searching…" state, Ctrl+Shift+F global search, streaming results, search scope and match options (case / whole word / regex), recent searches, the Search & Layout settings section and the switch hub. For macOS adaptation see [NEW-DEVICE.md](./NEW-DEVICE.md): platform-specific shortcut hints (`⌘F`), `scripts/dev-link.mjs`, `scripts/publish.sh` and the device docs.
+
+First-time dev setup and tests:
+
+```bash
+node scripts/dev-link.mjs        # link DSH's bundled @deepseek-ai/schemastery (local link installs only)
+cd test
+npm install --no-audit --no-fund --registry https://registry.npmjs.org
+npm test                         # runs test-toolkit.js and test-full.js in order
+```
+
+On Windows, install test dependencies with the PowerShell commands in section 1 of [PUBLISH.md](./PUBLISH.md).
+
+After changing `client.js` (client side), rc.5's `client-hmr` polls the bundle every 0.5 seconds, so open pages hot-swap and a page refresh also picks up the new version; if the page doesn't react, restart DSH. After changing `index.js` (host-side `Config`), `cordis.patch.yml` or `package.json`, restart DSH (or disable + re-enable the plugin on the Plugins page) and verify again. `hmr.root` only covers host-side source modules, not client bundles.
+
+Publishing (macOS) uses `scripts/publish.sh`, with the same arguments as `scripts/publish.ps1`:
 
 ```bash
 scripts/publish.sh --dry-run
