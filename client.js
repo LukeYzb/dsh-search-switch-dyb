@@ -4,7 +4,7 @@
  * 1. 搜索当前会话：会话头部放大镜 / Ctrl+F（macOS ⌘F），左上角落出搜索面板（可拖高度）。
  * 2. 模糊匹配：搜索面板与 @ 会话候选共用；搜索里字与字之间最多隔 5 个字符。
  * 3. 拖动调整输入框高度：输入框上沿把手，最小三行、最大 500px；双击横条折叠/展开。
- * 4. 确认按钮靠左：审批 / 提问 / 计划确认卡片的操作按钮从右下角挪到左下角。
+ * 4. 确认按钮靠左：审批 / 提问 / 计划确认卡片的操作按钮从右下角挪到左下角，避开右下角常出现的系统消息弹窗，避免误点。
  *
  * 设置：设置 → 独立分区「搜索和布局」（四个开关 + 恢复默认），存 localStorage
  * （key: dsh.conversation-toolkit:v1），改完立即生效、无需刷新。
@@ -51,6 +51,16 @@ window.__ModuleLoader__.load({
 		const FIND_RECENT_KEY = "dsh.conversation-toolkit:find-recent";
 		const FIND_RECENT_MAX = 8;
 		const FIND_FLAG_DEFAULTS = Object.freeze({ caseSensitive: false, wholeWord: false, regex: false });
+		/** 当前会话搜索的来源角色筛选（值, 字典键）。 */
+		const ROLE_FILTERS = [
+			["all", "role.all"],
+			["user", "role.user"],
+			["assistant", "role.assistant"],
+			["reasoning", "role.reasoning"],
+			["toolCall", "role.toolCall"],
+			["toolResult", "role.toolResult"],
+			["context", "role.context"],
+		];
 
 		// 全局搜索用到的宿主服务（apply 里注入；取不到时局部搜索照常工作）
 		/** (query, signal) => Promise<RemoteResult<{ items, hasMore }>> */
@@ -61,6 +71,14 @@ window.__ModuleLoader__.load({
 		let sessionOpener = null;
 		/** 从全局结果跳转后，等目标会话挂载再自动打开本地搜索 */
 		let pendingFindQuery = null;
+		/** (sessionId) => SessionEventLikeEntry[] | null：读取当前会话的事件窗口（整段对话）。 */
+		let sessionEventReader = null;
+		/** (sessionId, listener) => 取消订阅函数 | null：事件窗口变化时触发重扫。 */
+		let sessionEventSubscribe = null;
+		/** 当前面板里的查询（快捷键关闭时记进「最近搜索」）。 */
+		let currentFindQuery = "";
+		/** 当前面板的模式（头部用快捷键切换时判断该关闭还是换模式）。 */
+		let currentFindMode = "session";
 
 		// ---------- 功能二：输入框高度 ----------
 		const PIN_VAR = "--dsh-composer-pin-h";
@@ -425,7 +443,7 @@ window.__ModuleLoader__.load({
 			"settings.composerHeight": "拖动调整输入框高度",
 			"settings.composerHeightHint": "输入框上沿的把手，最小三行、最大 500px；双击横条折叠/展开",
 			"settings.actionsLeft": "确认按钮靠左",
-			"settings.actionsLeftHint": "审批、提问、计划确认卡片的按钮从右下角挪到左下角",
+			"settings.actionsLeftHint": "审批、提问、计划确认卡片的按钮从右下角挪到左下角，避开右下角常出现的系统消息弹窗，避免误点",
 			"settings.reset": "恢复默认",
 			"settings.resetHint": "四个开关全部回到默认（开）",
 			"pins.add": "添加操控开关",
@@ -482,6 +500,12 @@ window.__ModuleLoader__.load({
 			"role.assistant": "助手",
 			"role.tool": "工具",
 			"role.other": "内容",
+			"role.reasoning": "推理",
+			"role.toolCall": "工具调用",
+			"role.toolResult": "工具结果",
+			"role.context": "上下文",
+			"role.all": "全部",
+			"role.filter": "来源角色",
 			turn: "第 {n} 轮",
 			folded: "折叠中",
 			fuzzyTag: "近似",
@@ -501,7 +525,7 @@ window.__ModuleLoader__.load({
 			"settings.composerHeight": "拖动调整输入框高度",
 			"settings.composerHeightHint": "输入框上沿的把手，最小三行、最大 500px；双击横条折叠/展开",
 			"settings.actionsLeft": "确认按钮靠左",
-			"settings.actionsLeftHint": "审批、提问、计划确认卡片的按钮从右下角挪到左下角",
+			"settings.actionsLeftHint": "审批、提问、计划确认卡片的按钮从右下角挪到左下角，避开右下角常出现的系统消息弹窗，避免误点",
 			"settings.reset": "恢复默认",
 			"settings.resetHint": "四个开关全部回到默认（开）",
 			"pins.add": "添加操控开关",
@@ -558,6 +582,12 @@ window.__ModuleLoader__.load({
 			"role.assistant": "助手",
 			"role.tool": "工具",
 			"role.other": "内容",
+			"role.reasoning": "推理",
+			"role.toolCall": "工具调用",
+			"role.toolResult": "工具结果",
+			"role.context": "上下文",
+			"role.all": "全部",
+			"role.filter": "来源角色",
 			turn: "第 {n} 轮",
 			folded: "折叠中",
 			fuzzyTag: "近似",
@@ -580,7 +610,7 @@ window.__ModuleLoader__.load({
 				"Handle on the composer's top edge, from three lines up to 500px; double-click the composer to collapse/expand",
 			"settings.actionsLeft": "Decision buttons on the left",
 			"settings.actionsLeftHint":
-				"Moves approval, question, and plan-review buttons from the bottom-right to the bottom-left",
+				"Moves approval, question, and plan-review buttons from the bottom-right to the bottom-left, away from system message popups that often appear there",
 			"settings.reset": "Reset to defaults",
 			"settings.resetHint": "Turns all four switches back on",
 			"pins.add": "Add a switch",
@@ -638,6 +668,12 @@ window.__ModuleLoader__.load({
 			"role.assistant": "Assistant",
 			"role.tool": "Tool",
 			"role.other": "Content",
+			"role.reasoning": "Reasoning",
+			"role.toolCall": "Tool call",
+			"role.toolResult": "Tool result",
+			"role.context": "Context",
+			"role.all": "All",
+			"role.filter": "Source role",
 			turn: "Turn {n}",
 			folded: "Folded",
 			fuzzyTag: "Near",
@@ -737,6 +773,14 @@ window.__ModuleLoader__.load({
 			} catch (error) {
 				/* 只保留本次页面内的效果 */
 			}
+		}
+
+		/** 把一次查询记进「最近搜索」并落盘（面板没开着时快捷键关闭也能记）。 */
+		function rememberRecentQuery(value) {
+			const next = value === null || value === undefined ? "" : String(value).trim();
+			if (next === "") return;
+			const updated = [next, ...readRecentQueries().filter((item) => item !== next)].slice(0, FIND_RECENT_MAX);
+			writeRecentQueries(updated);
 		}
 
 		function transcriptRoot() {
@@ -988,9 +1032,13 @@ window.__ModuleLoader__.load({
 			const bubble = element === null ? null : element.closest("[data-message-bubble]");
 			const toolCard = element === null ? null : element.closest("[data-tool]");
 			const folded = element !== null && element.closest('[hidden="until-found"]') !== null;
+			const reasoning =
+				element !== null &&
+				element.closest('[data-chat-group-part="reasoning"], [data-turn-process-inline]') !== null;
 			let kind = "other";
 			if (bubble !== null) kind = "user";
 			else if (toolCard !== null) kind = "tool";
+			else if (reasoning) kind = "reasoning";
 			else if (row !== null && row.dataset.chatFlowKind === "message") kind = "assistant";
 			const tool = toolCard === null ? "" : toolCard.getAttribute("data-tool") || "";
 			const turn = row === null || row.dataset.chatTurn === undefined ? null : row.dataset.chatTurn;
@@ -1295,6 +1343,275 @@ window.__ModuleLoader__.load({
 			return [...exact, ...near];
 		}
 
+		/** 事件消息内容里可搜索的文本（正文 + 推理）。 */
+		function contentTextOf(content) {
+			if (!Array.isArray(content)) return "";
+			const parts = [];
+			for (const block of content) {
+				if (block === null || typeof block !== "object") continue;
+				if ((block.type === "text" || block.type === "reasoning") && typeof block.text === "string") {
+					parts.push(block.text);
+				}
+			}
+			return parts.join("\n");
+		}
+
+		/**
+		 * 把会话事件窗口折成可搜索记录：每条记录带来源角色、轮次、工具名。
+		 * 覆盖折叠内容、推理、工具调用参数与工具结果，比只扫已渲染 DOM 更完整。
+		 * @param entries - SessionEventLikeEntry[]。
+		 */
+		function recordsFromEvents(entries) {
+			const records = [];
+			let turn = null;
+			const toolNames = new Map();
+			const push = (kind, text, extra) => {
+				const value = collapseWhitespace(String(text === null || text === undefined ? "" : text)).trim();
+				if (value === "") return;
+				records.push({ kind, text: value, turn, tool: "", seq: null, ...extra });
+			};
+			for (const entry of Array.isArray(entries) ? entries : []) {
+				if (entry === null || entry === undefined || entry.type !== "event") continue;
+				const event = entry.event;
+				if (event === null || event === undefined || typeof event.type !== "string") continue;
+				const data = event.data !== null && typeof event.data === "object" ? event.data : {};
+				if (event.type === "turn/start" && typeof data.turn === "number") {
+					turn = data.turn;
+					continue;
+				}
+				if (event.type === "user/message") {
+					const message =
+						data.message !== undefined && data.message !== null && Array.isArray(data.message.content)
+							? data.message
+							: data;
+					const source = message.source !== null && typeof message.source === "object" ? message.source : null;
+					const kind = source !== null && source.kind === "user" ? "user" : "context";
+					push(kind, contentTextOf(message.content), { seq: event.seq });
+					continue;
+				}
+				if (event.type === "developer/message") {
+					const message = data.message !== null && typeof data.message === "object" ? data.message : {};
+					push("context", contentTextOf(message.content), {
+						turn: typeof data.turn === "number" ? data.turn : turn,
+						seq: event.seq,
+					});
+					continue;
+				}
+				if (event.type === "assistant/message") {
+					const message = data.message !== null && typeof data.message === "object" ? data.message : {};
+					const at = typeof data.turn === "number" ? data.turn : turn;
+					for (const block of Array.isArray(message.content) ? message.content : []) {
+						if (block === null || typeof block !== "object") continue;
+						if (block.type === "reasoning" && typeof block.text === "string") {
+							push("reasoning", block.text, { turn: at, seq: event.seq });
+						} else if (block.type === "text" && typeof block.text === "string") {
+							push("assistant", block.text, { turn: at, seq: event.seq });
+						}
+					}
+					continue;
+				}
+				if (event.type === "tool/call") {
+					const name = typeof data.name === "string" ? data.name : "";
+					if (name !== "" && data.callId !== undefined && data.callId !== null) {
+						toolNames.set(String(data.callId), name);
+					}
+					const args = typeof data.arguments === "string" ? data.arguments : "";
+					push("toolCall", name + (args === "" ? "" : "\n" + args), {
+						turn: typeof data.turn === "number" ? data.turn : turn,
+						tool: name,
+						seq: event.seq,
+					});
+					continue;
+				}
+				if (event.type === "tool/result") {
+					const message = data.message !== null && typeof data.message === "object" ? data.message : {};
+					const callId =
+						message.toolCallId !== undefined && message.toolCallId !== null
+							? String(message.toolCallId)
+							: "";
+					const name = callId !== "" && toolNames.has(callId) ? toolNames.get(callId) : "";
+					let text = contentTextOf(message.content);
+					const reason =
+						data.error !== null &&
+						typeof data.error === "object" &&
+						typeof data.error.reason === "string"
+							? data.error.reason
+							: "";
+					if (reason !== "") text = text === "" ? reason : text + "\n" + reason;
+					push("toolResult", text, {
+						turn: typeof data.turn === "number" ? data.turn : turn,
+						tool: name,
+						seq: event.seq,
+					});
+				}
+			}
+			return records;
+		}
+
+		/** 角色筛选是否接受该来源。DOM 的 tool 归到「工具结果」，other 归到「上下文」。 */
+		function recordRoleOk(kind, role) {
+			if (role === undefined || role === null || role === "all") return true;
+			if (role === "toolResult") return kind === "toolResult" || kind === "tool";
+			if (role === "context") return kind === "context" || kind === "other";
+			return kind === role;
+		}
+
+		/** 给事件命中找对应的 DOM 文本范围（用于高亮 / 滚动）；找不到就返回空。 */
+		function domAnchorFor(record, compiled, fuzzy) {
+			const root = transcriptRoot();
+			if (root === null) return { ranges: [], anchor: null };
+			const selector =
+				record.turn !== null && record.turn !== undefined
+					? '[data-chat-flow-key][data-chat-turn="' + String(record.turn) + '"]'
+					: "[data-chat-flow-key]";
+			const rows = Array.from(root.querySelectorAll(selector));
+			const ranges = [];
+			let anchor = null;
+			for (const row of rows) {
+				if (ranges.length >= 8) break;
+				const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT, {
+					acceptNode(node) {
+						const value = node.nodeValue;
+						if (value === null || value.trim() === "") return NodeFilter.FILTER_REJECT;
+						const parent = node.parentElement;
+						if (parent === null) return NodeFilter.FILTER_REJECT;
+						if (parent.closest(SKIP_SELECTOR) !== null) return NodeFilter.FILTER_REJECT;
+						return NodeFilter.FILTER_ACCEPT;
+					},
+				});
+				let node = walker.nextNode();
+				while (node !== null && ranges.length < 8) {
+					const text = node.nodeValue === null ? "" : node.nodeValue;
+					if (recordRoleOk(describeNode(node).kind, record.kind)) {
+						let spans = null;
+						if (compiled.regex !== null) spans = regexSpans(text, compiled.regex, compiled.flags);
+						else if (compiled.tokens.length > 0) {
+							spans = exactSpans(text, compiled.tokens, compiled.flags);
+							if (spans === null && fuzzy === true) {
+								const near = fuzzySpans(text, compiled.tokens, compiled.flags);
+								if (near !== null) spans = near.spans;
+							}
+						}
+						if (spans !== null && spans.length > 0) {
+							for (const [from, to] of spans) {
+								const range = document.createRange();
+								range.setStart(node, from);
+								range.setEnd(node, to);
+								ranges.push(range);
+								if (anchor === null) anchor = range;
+							}
+						}
+					}
+					node = walker.nextNode();
+				}
+			}
+			return { ranges, anchor };
+		}
+
+		function collectRecordMatches(records, matcher, skip, compiled, fuzzy) {
+			const out = [];
+			let anchored = 0;
+			for (const record of records) {
+				if (out.length >= FIND_MAX_MATCHES) break;
+				if (skip !== null && skip.has(record)) continue;
+				const hit = matcher(record.text);
+				if (hit === null || hit === undefined) continue;
+				let ranges = [];
+				let anchor = null;
+				if (anchored < 20) {
+					const dom = domAnchorFor(record, compiled, fuzzy);
+					ranges = dom.ranges;
+					anchor = dom.anchor;
+					anchored += 1;
+				}
+				out.push({
+					kind: record.kind,
+					tool: record.tool,
+					turn: record.turn,
+					folded: false,
+					near: hit.near === true,
+					ranges,
+					anchor,
+					segments: snippetSegments(record.text, hit.spans),
+					score: hit.score === undefined ? 900 : hit.score,
+					eventBased: true,
+					seq: record.seq,
+					record,
+				});
+			}
+			return out;
+		}
+
+		/** 在当前会话的整段事件记录里搜（精确优先，模糊补充）。 */
+		function searchRecords(records, query, fuzzy, flags, role) {
+			const compiled = compileFindQuery(query, flags);
+			if (compiled.invalid) return [];
+			const candidates = records.filter((record) => recordRoleOk(record.kind, role));
+			if (compiled.regex !== null) {
+				return collectRecordMatches(
+					candidates,
+					(text) => {
+						const spans = regexSpans(text, compiled.regex, compiled.flags);
+						return spans === null ? null : { spans, score: 900, near: false };
+					},
+					null,
+					compiled,
+					fuzzy,
+				);
+			}
+			const tokens = compiled.tokens;
+			if (tokens.length === 0) return [];
+			const exact = collectRecordMatches(
+				candidates,
+				(text) => {
+					const spans = exactSpans(text, tokens, compiled.flags);
+					return spans === null ? null : { spans, score: 900, near: false };
+				},
+				null,
+				compiled,
+				fuzzy,
+			);
+			if (fuzzy !== true) return exact;
+			const matched = new Set(exact.map((match) => match.record));
+			const near = collectRecordMatches(
+				candidates.filter((record) => !matched.has(record)),
+				(text) => {
+					const hit = fuzzySpans(text, tokens, compiled.flags);
+					return hit === null ? null : { spans: hit.spans, score: hit.score, near: true };
+				},
+				null,
+				compiled,
+				fuzzy,
+			);
+			if (near.length === 0) return exact;
+			near.sort((left, right) => right.score - left.score);
+			return [...exact, ...near];
+		}
+
+		/** 事件窗口折叠结果按窗口对象缓存：输入每个字不必重折一遍整段对话。 */
+		let recordCacheEntries = null;
+		let recordCacheValue = null;
+
+		function recordsOf(entries) {
+			if (entries === recordCacheEntries && recordCacheValue !== null) return recordCacheValue;
+			recordCacheEntries = entries;
+			recordCacheValue = recordsFromEvents(entries);
+			return recordCacheValue;
+		}
+
+		/** 当前会话搜索入口：有事件窗口就搜整段对话，没有就退回已渲染 DOM。 */
+		function searchCurrent(sessionId, query, fuzzy, flags, role) {
+			const entries =
+				sessionEventReader !== null && typeof sessionId === "string"
+					? sessionEventReader(sessionId)
+					: null;
+			const records = entries !== null && entries !== undefined ? recordsOf(entries) : null;
+			if (records !== null && records.length > 0) return searchRecords(records, query, fuzzy, flags, role);
+			const dom = searchConversation(query, fuzzy, flags);
+			if (role === undefined || role === null || role === "all") return dom;
+			return dom.filter((match) => recordRoleOk(match.kind, role));
+		}
+
 		function rowOf(range) {
 			const element =
 				range.startContainer.nodeType === Node.ELEMENT_NODE
@@ -1323,6 +1640,7 @@ window.__ModuleLoader__.load({
 
 		/** 命中折叠内容时先让宿主展开（beforematch 是它自己的展开入口），再滚过去。 */
 		function revealAndScroll(range) {
+			if (range === null || range === undefined) return;
 			const element =
 				range.startContainer.nodeType === Node.ELEMENT_NODE
 					? range.startContainer
@@ -1351,12 +1669,42 @@ window.__ModuleLoader__.load({
 			});
 		}
 
+		/** 键盘移动全局结果时，让选中行在结果列表里可见。 */
+		function revealGlobalRow(index) {
+			const panel = document.querySelector("body > .ctk-panel");
+			if (panel === null) return;
+			const rows = panel.querySelectorAll(".ctk-row");
+			const row = rows[index];
+			if (row === undefined) return;
+			if (typeof row.scrollIntoView === "function") {
+				try {
+					row.scrollIntoView({ block: "nearest" });
+				} catch (error) {
+					/* 不支持 scrollIntoView 就保持原地 */
+				}
+			}
+		}
+
 		function roleLabel(t, match) {
 			if (match.kind === "user") return { text: t("role.user"), tone: "user" };
 			if (match.kind === "assistant") return { text: t("role.assistant"), tone: "assistant" };
+			if (match.kind === "reasoning") return { text: t("role.reasoning"), tone: "assistant" };
+			if (match.kind === "toolCall") {
+				return {
+					text: match.tool === "" ? t("role.toolCall") : t("role.toolCall") + " · " + match.tool,
+					tone: "tool",
+				};
+			}
+			if (match.kind === "toolResult") {
+				return {
+					text: match.tool === "" ? t("role.toolResult") : t("role.toolResult") + " · " + match.tool,
+					tone: "tool",
+				};
+			}
 			if (match.kind === "tool") {
 				return { text: match.tool === "" ? t("role.tool") : match.tool, tone: "tool" };
 			}
+			if (match.kind === "context") return { text: t("role.context"), tone: "other" };
 			return { text: t("role.other"), tone: "other" };
 		}
 
@@ -1453,6 +1801,8 @@ window.__ModuleLoader__.load({
 			const [scope, setScope] = React.useState(() => (mode === "global" ? "all" : "content"));
 			const [flags, setFlags] = React.useState(() => readFindFlags());
 			const [recent, setRecent] = React.useState(() => readRecentQueries());
+			const [roleFilter, setRoleFilter] = React.useState("all");
+			const [globalCurrent, setGlobalCurrent] = React.useState(0);
 			const modeRef = React.useRef(mode);
 			const requestSeq = props.request !== undefined ? props.request.seq : 0;
 			const sessionsState = useSessionsSnapshot(props.sessionList);
@@ -1463,6 +1813,8 @@ window.__ModuleLoader__.load({
 			const flagsRef = React.useRef(flags);
 			scopeRef.current = scope;
 			flagsRef.current = flags;
+			const roleRef = React.useRef(roleFilter);
+			roleRef.current = roleFilter;
 
 			const inputRef = React.useRef(null);
 			const gripRef = React.useRef(null);
@@ -1473,6 +1825,9 @@ window.__ModuleLoader__.load({
 			const queryRef = React.useRef("");
 			const matchesRef = React.useRef([]);
 			const currentRef = React.useRef(0);
+			const globalCurrentRef = React.useRef(0);
+			const globalEntriesRef = React.useRef([]);
+			const globalMoveRef = React.useRef(null);
 
 			heightRef.current = box.height;
 
@@ -1512,15 +1867,27 @@ window.__ModuleLoader__.load({
 				async (pages, onPage) => {
 					const loadOlder = props.inputActions === undefined ? undefined : props.inputActions.loadOlder;
 					if (typeof loadOlder !== "function" || pagingRef.current) return false;
+					const historySize = () => {
+						let size = document.querySelectorAll("[data-chat-flow-key]").length;
+						if (sessionEventReader !== null && typeof props.sessionId === "string") {
+							try {
+								const entries = sessionEventReader(props.sessionId);
+								if (Array.isArray(entries)) size += entries.length;
+							} catch (error) {
+								/* 读不到事件窗口就只按 DOM 增长判断 */
+							}
+						}
+						return size;
+					};
 					pagingRef.current = true;
 					setPaging(true);
 					let pulled = 0;
 					try {
 						for (let index = 0; index < pages; index += 1) {
-							const before = document.querySelectorAll("[data-chat-flow-key]").length;
+							const before = historySize();
 							await loadOlder();
 							await new Promise((resolve) => window.setTimeout(resolve, 160));
-							const after = document.querySelectorAll("[data-chat-flow-key]").length;
+							const after = historySize();
 							const gained = Math.max(0, after - before);
 							pulled += gained;
 							if (after <= before) break;
@@ -1533,7 +1900,7 @@ window.__ModuleLoader__.load({
 					setPaging(false);
 					return pulled > 0;
 				},
-				[props.inputActions],
+				[props.inputActions, props.sessionId],
 			);
 
 			const setBusy = React.useCallback((value) => {
@@ -1557,7 +1924,13 @@ window.__ModuleLoader__.load({
 						setBusy(false);
 						return;
 					}
-					const found = searchConversation(text, getSettings().fuzzy, flagsRef.current);
+					const found = searchCurrent(
+						props.sessionId,
+						text,
+						getSettings().fuzzy,
+						flagsRef.current,
+						roleRef.current,
+					);
 					const index = reset
 						? 0
 						: Math.min(currentRef.current, Math.max(found.length - 1, 0));
@@ -1573,7 +1946,13 @@ window.__ModuleLoader__.load({
 						pageHistory(3, (gained) => {
 							if (gained <= 0) return false;
 							if (queryRef.current !== text) return true;
-							const more = searchConversation(text, getSettings().fuzzy, flagsRef.current);
+							const more = searchCurrent(
+								props.sessionId,
+								text,
+								getSettings().fuzzy,
+								flagsRef.current,
+								roleRef.current,
+							);
 							if (more.length === 0) return false;
 							// 分批展示：这一页找到的就先摆出来，不等剩下两页
 							applyResults(more, 0);
@@ -1586,7 +1965,7 @@ window.__ModuleLoader__.load({
 					}
 					setBusy(false);
 				},
-				[applyResults, pageHistory, setBusy],
+				[applyResults, pageHistory, props.sessionId, setBusy],
 			);
 
 			const goTo = React.useCallback((index) => {
@@ -1600,7 +1979,16 @@ window.__ModuleLoader__.load({
 				revealAndScroll(found[next].anchor);
 			}, [rememberQuery]);
 
-			const step = React.useCallback((delta) => goTo(currentRef.current + delta), [goTo]);
+			const step = React.useCallback(
+				(delta) => {
+					if (modeRef.current === "global") {
+						if (typeof globalMoveRef.current === "function") globalMoveRef.current(delta);
+						return;
+					}
+					goTo(currentRef.current + delta);
+				},
+				[goTo],
+			);
 
 			/**
 			 * 点全局结果：打开那个会话，并把关键词带过去。
@@ -1649,11 +2037,31 @@ window.__ModuleLoader__.load({
 
 			React.useEffect(() => {
 				queryRef.current = query;
+				currentFindQuery = query;
 				if (mode === "global") return undefined;
 				setBusy(query.trim() !== "");
 				const timer = window.setTimeout(() => search(true), 140);
 				return () => window.clearTimeout(timer);
-			}, [query, mode, search, flags, scope]);
+			}, [query, mode, search, flags, scope, roleFilter]);
+
+			React.useEffect(() => {
+				currentFindMode = mode;
+			}, [mode]);
+
+			React.useEffect(() => {
+				globalCurrentRef.current = 0;
+				setGlobalCurrent(0);
+			}, [mode, query, scope, flags]);
+
+			// 事件窗口变化（新的消息、翻到更早的历史）时重扫当前会话的整段对话
+			React.useEffect(() => {
+				if (mode !== "session" || typeof props.sessionId !== "string") return undefined;
+				if (typeof sessionEventSubscribe !== "function") return undefined;
+				const off = sessionEventSubscribe(props.sessionId, () => {
+					setScan((value) => value + 1);
+				});
+				return typeof off === "function" ? off : undefined;
+			}, [mode, props.sessionId]);
 
 			React.useEffect(() => {
 				if (scan === 0) return undefined;
@@ -1855,6 +2263,17 @@ window.__ModuleLoader__.load({
 				const key = event.key;
 				if (key === "Enter") {
 					event.preventDefault();
+					if (modeRef.current === "global") {
+						const entries = globalEntriesRef.current;
+						if (Array.isArray(entries) && entries.length > 0) {
+							const entry = entries[Math.min(globalCurrentRef.current, entries.length - 1)];
+							if (entry !== undefined) {
+								rememberQuery(queryRef.current);
+								openGlobalResult(entry.item);
+							}
+						}
+						return;
+					}
 					rememberQuery(queryRef.current);
 					step(event.shiftKey ? -1 : 1);
 					return;
@@ -1884,7 +2303,7 @@ window.__ModuleLoader__.load({
 			};
 
 			// 目录（标题 / 路径）行：全局点它打开会话并带查询过去；当前会话里点它直接收起面板
-			const titleRowNode = (item, withTag, opener) =>
+			const titleRowNode = (item, withTag, opener, navIndex) =>
 				h(
 					"button",
 					{
@@ -1892,7 +2311,16 @@ window.__ModuleLoader__.load({
 						key: "title-" + String(item.sessionId),
 						className: "ctk-row",
 						role: "option",
-						onClick: opener !== undefined ? opener : () => openGlobalResult(item),
+						"aria-selected": navIndex !== undefined ? navIndex === safeGlobal : undefined,
+						"data-current": navIndex !== undefined && navIndex === safeGlobal ? "true" : "false",
+						onClick: () => {
+							if (navIndex !== undefined) {
+								globalCurrentRef.current = navIndex;
+								setGlobalCurrent(navIndex);
+							}
+							if (opener !== undefined) opener();
+							else openGlobalResult(item);
+						},
 					},
 					h(
 						"span",
@@ -1913,6 +2341,36 @@ window.__ModuleLoader__.load({
 			const currentTitleNode = (item) => titleRowNode(item, false, closePanel);
 			const hostIds = new Set(showContent ? globalRows.map((item) => String(item.sessionId)) : []);
 			const titleExtras = showTitle ? titleMatches.filter((item) => !hostIds.has(String(item.sessionId))) : [];
+
+			// 全局结果里可键盘选中的行：顺序与 body 渲染一致（宿主结果在前，标题补充在后）
+			let globalEntries = [];
+			if (mode === "global" && query.trim() !== "" && !compiled.invalid) {
+				if (scope === "directory") {
+					globalEntries = titleMatches.map((item) => ({ type: "title", item }));
+				} else if (titleOnly) {
+					globalEntries = showTitle
+						? titleMatches.map((item) => ({ type: "title", item }))
+						: [];
+				} else if (globalError === "") {
+					globalEntries = [
+						...globalRows.map((item) => ({ type: "host", item })),
+						...titleExtras.map((item) => ({ type: "title", item })),
+					];
+				}
+			}
+			globalEntriesRef.current = globalEntries;
+			const safeGlobal =
+				globalEntries.length === 0 ? 0 : Math.min(globalCurrent, globalEntries.length - 1);
+			globalCurrentRef.current = safeGlobal;
+			globalMoveRef.current = (delta) => {
+				const entries = globalEntriesRef.current;
+				if (!Array.isArray(entries) || entries.length === 0) return;
+				const next =
+					(((globalCurrentRef.current + delta) % entries.length) + entries.length) % entries.length;
+				globalCurrentRef.current = next;
+				setGlobalCurrent(next);
+				revealGlobalRow(next);
+			};
 
 			// 最近搜索：查询为空时摆在结果区最上面，点一下即填入
 			const recentNode =
@@ -1975,7 +2433,7 @@ window.__ModuleLoader__.load({
 					body =
 						titleMatches.length === 0
 							? [h("div", { className: "ctk-hint", key: "global-title-empty" }, t("global.titleNone"))]
-							: titleMatches.map((item) => titleRowNode(item, true));
+							: titleMatches.map((item, index) => titleRowNode(item, true, undefined, index));
 				} else if (titleOnly) {
 					const notice = h(
 						"div",
@@ -1991,7 +2449,9 @@ window.__ModuleLoader__.load({
 						}
 					} else {
 						body = [notice];
-						for (const item of titleMatches) body.push(titleRowNode(item, false));
+						titleMatches.forEach((item, index) =>
+							body.push(titleRowNode(item, false, undefined, index)),
+						);
 					}
 				} else if (globalError !== "") {
 					body = [h("div", { className: "ctk-hint", key: "global-error" }, globalError)];
@@ -2004,7 +2464,13 @@ window.__ModuleLoader__.load({
 								key: "global-" + String(item.sessionId) + "-" + index,
 								className: "ctk-row",
 								role: "option",
-								onClick: () => openGlobalResult(item),
+								"aria-selected": index === safeGlobal,
+								"data-current": index === safeGlobal ? "true" : "false",
+								onClick: () => {
+									globalCurrentRef.current = index;
+									setGlobalCurrent(index);
+									openGlobalResult(item);
+								},
 							},
 							h(
 								"span",
@@ -2019,7 +2485,9 @@ window.__ModuleLoader__.load({
 						),
 					);
 					// 标题命中是本地算的，输入后立刻能看到；宿主结果回来后再补在后面
-					for (const item of titleExtras) body.push(titleRowNode(item, true));
+					titleExtras.forEach((item, index) =>
+						body.push(titleRowNode(item, true, undefined, globalRows.length + index)),
+					);
 					if (body.length === 0) {
 						body = searching
 							? []
@@ -2027,41 +2495,54 @@ window.__ModuleLoader__.load({
 					}
 				}
 			} else {
-				const contentRows = showContent
-					? matches.map((match, index) => {
-					const label = roleLabel(t, match);
-					const meta = [
-						h("span", { className: "ctk-tag tone-" + label.tone, key: "role" }, label.text),
-					];
-					if (match.turn !== null) {
-						meta.push(h("span", { key: "turn" }, fill(t("turn"), { n: Number(match.turn) + 1 })));
-					}
-					if (match.folded) meta.push(h("span", { key: "folded" }, t("folded")));
-					if (match.near) meta.push(h("span", { key: "near" }, t("fuzzyTag")));
-					return h(
-						"button",
-						{
-							type: "button",
-							key: "match-" + index,
-							className: "ctk-row",
-							role: "option",
-							"aria-selected": index === current,
-							"data-current": index === current ? "true" : "false",
-							onClick: () => goTo(index),
-						},
-						h("span", { className: "ctk-meta" }, meta),
-						h(
-							"span",
-							{ className: "ctk-snippet" },
-							...(match.segments ?? []).map((segment, segmentIndex) =>
-								segment.hit === true
-									? h("mark", { key: "mark-" + segmentIndex }, segment.text)
-									: segment.text,
+				const contentRows = [];
+				if (showContent) {
+					let lastTurn = null;
+					matches.forEach((match, index) => {
+						const turnKey =
+							match.turn === null || match.turn === undefined ? null : String(match.turn);
+						if (turnKey !== null && turnKey !== lastTurn) {
+							lastTurn = turnKey;
+							contentRows.push(
+								h(
+									"div",
+									{ className: "ctk-group", key: "group-" + index, role: "presentation" },
+									fill(t("turn"), { n: Number(turnKey) + 1 }),
+								),
+							);
+						}
+						const label = roleLabel(t, match);
+						const meta = [
+							h("span", { className: "ctk-tag tone-" + label.tone, key: "role" }, label.text),
+						];
+						if (match.folded) meta.push(h("span", { key: "folded" }, t("folded")));
+						if (match.near) meta.push(h("span", { key: "near" }, t("fuzzyTag")));
+						contentRows.push(
+							h(
+								"button",
+								{
+									type: "button",
+									key: "match-" + index,
+									className: "ctk-row",
+									role: "option",
+									"aria-selected": index === current,
+									"data-current": index === current ? "true" : "false",
+									onClick: () => goTo(index),
+								},
+								h("span", { className: "ctk-meta" }, meta),
+								h(
+									"span",
+									{ className: "ctk-snippet" },
+									...(match.segments ?? []).map((segment, segmentIndex) =>
+										segment.hit === true
+											? h("mark", { key: "mark-" + segmentIndex }, segment.text)
+											: segment.text,
+									),
+								),
 							),
-						),
-					);
-				})
-					: [];
+						);
+					});
+				}
 				const titleNodes = showTitle ? titleMatches.map((item) => currentTitleNode(item)) : [];
 				body = [...titleNodes, ...contentRows];
 				if (body.length === 0) {
@@ -2070,22 +2551,22 @@ window.__ModuleLoader__.load({
 			}
 
 			const total = matches.length;
-			const canStep = mode === "session" && showContent && total > 0;
+			const canStep =
+				mode === "session" ? showContent && total > 0 : globalEntries.length > 0;
 			let countText = "";
 			if (query.trim() !== "" && !compiled.invalid) {
 				if (mode === "global") {
-					const hostCount = showContent && !titleOnly ? globalRows.length : 0;
-					const count = titleOnly
-						? showContent
-							? titleMatches.length
-							: 0
-						: hostCount + titleExtras.length;
+					const count = globalEntries.length;
 					countText =
 						count === 0
 							? searching
 								? ""
 								: t("count.none")
-							: String(count) + (showContent && !titleOnly && globalMore ? "+" : "");
+							: safeGlobal +
+							  1 +
+							  "/" +
+							  count +
+							  (showContent && !titleOnly && globalMore ? "+" : "");
 				} else if (showContent) {
 					countText =
 						total === 0
@@ -2254,6 +2735,31 @@ window.__ModuleLoader__.load({
 						),
 					),
 				),
+				mode === "session" && showContent
+					? h(
+							"div",
+							{
+								className: "ctk-roles",
+								role: "group",
+								"aria-label": t("role.filter"),
+							},
+							...ROLE_FILTERS.map(([value, labelKey]) =>
+								h(
+									"button",
+									{
+										type: "button",
+										key: "role-" + value,
+										className: "ctk-role",
+										"data-active": roleFilter === value ? "true" : "false",
+										"aria-pressed": roleFilter === value,
+										title: t(labelKey),
+										onClick: () => setRoleFilter(value),
+									},
+									t(labelKey),
+								),
+							),
+						)
+					: null,
 				h(
 					"div",
 					{ className: "ctk-list", role: "listbox", "aria-label": t("results") },
@@ -2279,7 +2785,13 @@ window.__ModuleLoader__.load({
 												const text = queryRef.current;
 												pageHistory(5, () => {
 													if (queryRef.current !== text) return true;
-													const more = searchConversation(text, getSettings().fuzzy, flagsRef.current);
+													const more = searchCurrent(
+														props.sessionId,
+														text,
+														getSettings().fuzzy,
+														flagsRef.current,
+														roleRef.current,
+													);
 													if (more.length === 0) return false;
 													applyResults(more, 0);
 													revealAndScroll(more[0].anchor);
@@ -2340,18 +2852,22 @@ window.__ModuleLoader__.load({
 			const [open, setOpen] = React.useState(false);
 			const [request, setRequest] = React.useState(() => ({ seq: 0, mode: "session", query: "" }));
 			const requestSeqRef = React.useRef(0);
+			const openRef = React.useRef(false);
 			const bind = props.t;
 			const label = typeof bind === "function" ? bind("open") : FALLBACK.open;
 			const enabled = settings.search;
 			const sessionId = props.sessionId;
+			openRef.current = open;
 
 			const openWith = React.useCallback((mode, query) => {
+				const nextMode = mode === "global" ? "global" : "session";
 				requestSeqRef.current += 1;
 				setRequest({
 					seq: requestSeqRef.current,
-					mode: mode === "global" ? "global" : "session",
+					mode: nextMode,
 					query: typeof query === "string" ? query : "",
 				});
+				currentFindMode = nextMode;
 				setOpen(true);
 			}, []);
 
@@ -2378,10 +2894,21 @@ window.__ModuleLoader__.load({
 						openWith("session", query);
 						return;
 					}
-					openWith(
-						detail !== null && typeof detail === "object" && detail.mode === "global" ? "global" : "session",
-						detail !== null && typeof detail === "object" ? detail.query : "",
-					);
+					const wanted =
+						detail !== null && typeof detail === "object" && detail.mode === "global"
+							? "global"
+							: "session";
+					// 已打开时：再按同一个快捷键关闭；换另一个快捷键保留查询与范围，只切模式
+					if (openRef.current) {
+						if (currentFindMode === wanted) {
+							rememberRecentQuery(currentFindQuery);
+							setOpen(false);
+							return;
+						}
+						openWith(wanted, "");
+						return;
+					}
+					openWith(wanted, detail !== null && typeof detail === "object" ? detail.query : "");
 				};
 				window.addEventListener(FIND_EVENT_OPEN, onOpen);
 				return () => {
@@ -3108,6 +3635,12 @@ window.__ModuleLoader__.load({
 			".ctk-input::placeholder{color:var(--dsw-alias-label-tertiary,#8b8f95)}",
 			".ctk-filters{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 8px;border-bottom:1px solid var(--dsw-elevation-stroke-color,rgba(255,255,255,.08));flex:none;flex-wrap:wrap}",
 			".ctk-scope,.ctk-flags{display:flex;align-items:center;gap:1px;flex:none}",
+			".ctk-roles{display:flex;align-items:center;gap:2px;padding:4px 8px;border-bottom:1px solid var(--dsw-elevation-stroke-color,rgba(255,255,255,.08));flex:none;overflow-x:auto;scrollbar-width:none}",
+			".ctk-roles::-webkit-scrollbar{display:none}",
+			".ctk-role{flex:none;display:inline-flex;align-items:center;height:20px;padding:0 7px;border:0;border-radius:999px;background:transparent;color:var(--dsw-alias-label-tertiary,#8b8f95);font:inherit;font-size:11px;line-height:16px;cursor:pointer;white-space:nowrap}",
+			".ctk-role:hover{color:var(--dsw-alias-label-primary,#e8eaed)}",
+			".ctk-role[data-active='true']{background:var(--dsw-alias-bg-layer-2,rgba(255,255,255,.1));color:var(--dsw-alias-label-primary,#fff)}",
+			".ctk-role:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#4c8dff);outline-offset:0}",
 			".ctk-scope{background:var(--dsw-alias-bg-layer-2,rgba(255,255,255,.05));border-radius:8px;padding:1px}",
 			".ctk-seg{flex:none;display:inline-flex;align-items:center;height:22px;padding:0 8px;border:0;border-radius:7px;background:transparent;color:var(--dsw-alias-label-tertiary,#8b8f95);font:inherit;font-size:11px;line-height:16px;cursor:pointer;white-space:nowrap}",
 			".ctk-seg:hover{color:var(--dsw-alias-label-primary,#e8eaed)}",
@@ -3134,6 +3667,7 @@ window.__ModuleLoader__.load({
 			".ctk-row{display:flex;flex-direction:column;gap:2px;width:100%;padding:6px 8px;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}",
 			".ctk-row:hover{background:var(--dsw-alias-bg-layer-2,rgba(255,255,255,.06))}",
 			'.ctk-row[data-current="true"]{background:rgba(120,150,255,.16);background:color-mix(in srgb,var(--dsw-alias-state-business-primary,#4c8dff) 20%,transparent)}',
+			".ctk-group{padding:6px 8px 2px;font-size:10px;line-height:14px;letter-spacing:.04em;color:var(--dsw-alias-label-tertiary,#8b8f95)}",
 			".ctk-meta{display:flex;align-items:center;gap:6px;font-size:10px;line-height:14px;letter-spacing:.02em;color:var(--dsw-alias-label-tertiary,#8b8f95);text-transform:none}",
 			".ctk-tag{flex:none}",
 			".ctk-tag.tone-session{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-secondary,#b6bac0)}",
@@ -3329,9 +3863,42 @@ window.__ModuleLoader__.load({
 					if (service === undefined || service === null) return undefined;
 					sessionSearchService = (query, signal) => service.search(query, signal);
 					sessionListSource = service.list !== undefined ? service.list : null;
+					// 当前会话的整段事件窗口：搜索时不用只扫已渲染的 DOM
+					sessionEventReader = (sessionId) => {
+						try {
+							if (typeof service.binding !== "function") return null;
+							const binding = service.binding(sessionId);
+							if (binding === undefined || binding === null) return null;
+							const source = binding.eventSource;
+							if (source === undefined || source === null || typeof source.getSnapshot !== "function") {
+								return null;
+							}
+							const snapshot = source.getSnapshot();
+							if (snapshot === undefined || snapshot === null) return null;
+							return Array.isArray(snapshot.entries) ? snapshot.entries : null;
+						} catch (error) {
+							return null;
+						}
+					};
+					sessionEventSubscribe = (sessionId, listener) => {
+						try {
+							if (typeof service.binding !== "function") return null;
+							const binding = service.binding(sessionId);
+							if (binding === undefined || binding === null) return null;
+							const source = binding.eventSource;
+							if (source === undefined || source === null || typeof source.subscribe !== "function") {
+								return null;
+							}
+							return source.subscribe(listener);
+						} catch (error) {
+							return null;
+						}
+					};
 					return () => {
 						sessionSearchService = null;
 						sessionListSource = null;
+						sessionEventReader = null;
+						sessionEventSubscribe = null;
 					};
 				}, "search-switch: session search");
 			});

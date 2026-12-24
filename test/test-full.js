@@ -338,6 +338,25 @@ async function runDomSuite() {
 	const searchCalls = [];
 	let pendingSearchResolve = null;
 	let searchDisabled = false;
+	const eventListeners = new Set();
+	let eventEntries = null;
+	const sessionEventSource = {
+		getSnapshot() {
+			const entries = eventEntries === null ? [] : eventEntries;
+			return {
+				entries,
+				hasMore: false,
+				revision: 1,
+				change: { kind: "replace", entries },
+			};
+		},
+		subscribe(listener) {
+			eventListeners.add(listener);
+			return () => {
+				eventListeners.delete(listener);
+			};
+		},
+	};
 	const sessionsFake = {
 		list: {
 			getSnapshot: () => ({
@@ -366,6 +385,10 @@ async function runDomSuite() {
 			return new Promise((resolve) => {
 				pendingSearchResolve = resolve;
 			});
+		},
+		binding(sessionId) {
+			if (sessionId !== "session-1") return undefined;
+			return { sessionId, eventSource: sessionEventSource };
 		},
 	};
 	const uiWorkspaceFake = {
@@ -1537,6 +1560,268 @@ async function runDomSuite() {
 	click(flagButton(findPanel, "整词匹配"));
 	await tick(60);
 	await closeFind(findPanel);
+
+	console.log("# X. 快捷键开关 / 全局键盘导航 / 整段对话与来源角色");
+	findPanel = await openFind(false);
+	window.dispatchEvent(
+		new window.KeyboardEvent("keydown", { key: "f", ctrlKey: true, bubbles: true, cancelable: true }),
+	);
+	await tick(80);
+	check("same shortcut closes the open panel", document.querySelector("body > .ctk-panel") === null);
+
+	findPanel = await openFind(false);
+	findInput = findPanel.querySelector(".ctk-input");
+	setInputValue(findInput, "输入框高度");
+	await tick(320);
+	window.dispatchEvent(
+		new window.KeyboardEvent("keydown", {
+			key: "f",
+			ctrlKey: true,
+			shiftKey: true,
+			bubbles: true,
+			cancelable: true,
+		}),
+	);
+	await tick(120);
+	findPanel = document.querySelector("body > .ctk-panel");
+	check(
+		"other shortcut switches mode and keeps the query",
+		findPanel !== null &&
+			findPanel.querySelector(".ctk-mode").textContent === "全部会话" &&
+			findPanel.querySelector(".ctk-input").value === "输入框高度",
+		findPanel &&
+			findPanel.querySelector(".ctk-mode").textContent +
+				" / " +
+				findPanel.querySelector(".ctk-input").value,
+	);
+	window.dispatchEvent(
+		new window.KeyboardEvent("keydown", {
+			key: "f",
+			ctrlKey: true,
+			shiftKey: true,
+			bubbles: true,
+			cancelable: true,
+		}),
+	);
+	await tick(80);
+	check("same global shortcut closes the panel", document.querySelector("body > .ctk-panel") === null);
+
+	findPanel = await openFind(true);
+	findInput = findPanel.querySelector(".ctk-input");
+	setInputValue(findInput, "发布记录");
+	await tick(420);
+	if (typeof pendingSearchResolve === "function") {
+		pendingSearchResolve({
+			ok: true,
+			value: {
+				items: [
+					{ sessionId: "session-1", snippet: "发布记录 第一条" },
+					{ sessionId: "session-2", snippet: "发布记录 第二条" },
+				],
+				hasMore: false,
+			},
+		});
+	}
+	await tick(100);
+	const navRows = () => findPanel.querySelectorAll(".ctk-row");
+	check("global: two host rows", navRows().length === 2, "rows=" + navRows().length);
+	check(
+		"global: count shows n/m",
+		findPanel.querySelector(".ctk-count").textContent === "1/2",
+		findPanel.querySelector(".ctk-count").textContent,
+	);
+	findInput = findPanel.querySelector(".ctk-input");
+	findInput.dispatchEvent(
+		new window.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }),
+	);
+	await tick(60);
+	check(
+		"global: arrow down moves selection",
+		findPanel.querySelector(".ctk-count").textContent === "2/2" &&
+			navRows()[1].getAttribute("data-current") === "true" &&
+			navRows()[0].getAttribute("data-current") === "false",
+		findPanel.querySelector(".ctk-count").textContent,
+	);
+	findInput.dispatchEvent(
+		new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }),
+	);
+	await tick(80);
+	check(
+		"global: enter opens the selected session",
+		openedSessions[openedSessions.length - 1] === "session-2",
+		openedSessions.join(","),
+	);
+
+	eventEntries = [
+		{ type: "event", event: { type: "turn/start", seq: 1, time: 1, data: { turn: 0 } } },
+		{
+			type: "event",
+			event: {
+				type: "user/message",
+				seq: 2,
+				time: 2,
+				data: {
+					id: "ev-1",
+					role: "user",
+					source: { kind: "user" },
+					content: [{ type: "text", text: "用户整段专用词" }],
+				},
+			},
+		},
+		{
+			type: "event",
+			event: {
+				type: "assistant/message",
+				seq: 3,
+				time: 3,
+				data: {
+					turn: 0,
+					step: 0,
+					message: {
+						id: "ev-2",
+						role: "assistant",
+						source: { kind: "model", provider: "p", model: "m" },
+						content: [
+							{ type: "reasoning", text: "推理整段专用词" },
+							{ type: "text", text: "助手整段专用词" },
+						],
+					},
+					stream: [],
+				},
+			},
+		},
+		{
+			type: "event",
+			event: {
+				type: "tool/call",
+				seq: 4,
+				time: 4,
+				data: {
+					turn: 0,
+					step: 0,
+					callId: "call-1",
+					name: "Pwsh",
+					arguments: '{"cmd":"整段专用词"}',
+				},
+			},
+		},
+		{
+			type: "event",
+			event: {
+				type: "tool/result",
+				seq: 5,
+				time: 5,
+				data: {
+					turn: 0,
+					step: 0,
+					message: {
+						id: "ev-3",
+						role: "tool",
+						source: { kind: "tool", callId: "call-1" },
+						toolCallId: "call-1",
+						content: [{ type: "text", text: "工具输出整段专用词" }],
+					},
+					error: null,
+				},
+			},
+		},
+		{ type: "event", event: { type: "turn/start", seq: 6, time: 6, data: { turn: 1 } } },
+		{
+			type: "event",
+			event: {
+				type: "user/message",
+				seq: 7,
+				time: 7,
+				data: {
+					id: "ev-4",
+					role: "user",
+					source: { kind: "user" },
+					content: [{ type: "text", text: "第二轮 整段专用词" }],
+				},
+			},
+		},
+	];
+	findPanel = await openFind(false);
+	findInput = findPanel.querySelector(".ctk-input");
+	check("roles: filter buttons present", findPanel.querySelectorAll(".ctk-role").length === 7);
+	setInputValue(findInput, "整段专用词");
+	await tick(520);
+	check(
+		"events: whole conversation searched",
+		findPanel.querySelectorAll(".ctk-row").length === 6,
+		"rows=" + findPanel.querySelectorAll(".ctk-row").length,
+	);
+	check(
+		"events: grouped by turn",
+		findPanel.querySelectorAll(".ctk-group").length === 2 &&
+			findPanel.textContent.includes("第 1 轮") &&
+			findPanel.textContent.includes("第 2 轮"),
+		"groups=" + findPanel.querySelectorAll(".ctk-group").length,
+	);
+	check(
+		"events: role labels cover reasoning and tools",
+		findPanel.textContent.includes("推理") &&
+			findPanel.textContent.includes("工具调用") &&
+			findPanel.textContent.includes("工具结果"),
+	);
+	const roleButton = (label) =>
+		Array.from(findPanel.querySelectorAll(".ctk-role")).find((node) => node.textContent === label);
+	click(roleButton("推理"));
+	await tick(420);
+	check(
+		"roles: reasoning narrows results",
+		findPanel.querySelectorAll(".ctk-row").length === 1 &&
+			findPanel.textContent.includes("推理整段专用词"),
+		"rows=" + findPanel.querySelectorAll(".ctk-row").length,
+	);
+	click(roleButton("工具结果"));
+	await tick(420);
+	check(
+		"roles: tool result narrows results",
+		findPanel.querySelectorAll(".ctk-row").length === 1 &&
+			findPanel.textContent.includes("工具输出整段专用词"),
+		"rows=" + findPanel.querySelectorAll(".ctk-row").length,
+	);
+	click(roleButton("全部"));
+	await tick(420);
+	check(
+		"roles: all restores every row",
+		findPanel.querySelectorAll(".ctk-row").length === 6,
+		"rows=" + findPanel.querySelectorAll(".ctk-row").length,
+	);
+	eventEntries = [
+		...eventEntries,
+		{
+			type: "event",
+			event: {
+				type: "assistant/message",
+				seq: 8,
+				time: 8,
+				data: {
+					turn: 1,
+					step: 0,
+					message: {
+						id: "ev-5",
+						role: "assistant",
+						source: { kind: "model", provider: "p", model: "m" },
+						content: [{ type: "text", text: "订阅推送 整段专用词" }],
+					},
+					stream: [],
+				},
+			},
+		},
+	];
+	for (const listener of [...eventListeners]) listener();
+	await tick(360);
+	check(
+		"events: event window subscription refreshes results",
+		findPanel.querySelectorAll(".ctk-row").length === 7,
+		"rows=" + findPanel.querySelectorAll(".ctk-row").length,
+	);
+	await closeFind(findPanel);
+	eventEntries = null;
+	for (const listener of [...eventListeners]) listener();
+	await tick(80);
 
 	headerRoot.unmount();
 	gripRoot.unmount();
