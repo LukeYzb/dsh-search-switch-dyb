@@ -4,7 +4,7 @@
 
 > 本手册默认 Windows / PowerShell。macOS 设备的接入、测试与发布等价命令见 [NEW-DEVICE.md](./NEW-DEVICE.md)，脚本用 `scripts/publish.sh`。
 
-**当前发布状态（2026-12-22 更新）**：**`dsh-search-switch-dyb@0.2.0` 已发布到 npm**（`registry.npmjs.org`，`latest`；`0.1.0` 保留）；公开 GitHub 仓库 `https://github.com/LukeYzb/dsh-search-switch-dyb`（`dsh-plugin` topic 已加）；`main` 与上一版开发分支 `0.2.0` 同一提交，当前开发分支为 `0.2.1`（尚未发布）；干净 Web profile 的 tarball 安装、`--dump-config`、宿主模块 import 与卸载均验证通过；macOS UI 已手动验收通过（DSH Desktop 0.15.0 / 核心 0.2.3-alpha.3）。0.2.0 新增：搜索范围（会话目录 / 会话内容 / 会话全部）、区分大小写 / 整词 / 正则、最近搜索、中英字典修复；市场物料已更新（`assets/screenshots/` 0.2.0 新图、`assets/icon-256.png` 图标）；`0.2.1` 开发分支新增整段对话搜索、来源角色筛选、按轮分组、快捷键开关与全局结果键盘导航。**收录与文案**：`awesome-dsh-plugin` 收录 PR #24227 已于 2026-12-18 合并（条目上线）；2026-12-22 宣传语改为「Switched to fit better / 为更合适做出调试」，市场条目更新 PR #25390（只改 `data/plugins/…yml` 描述）；README / GitHub About / package.json / locale 同步，截图与 mockup 未动；**npm 0.2.0 不重发（npm 页面仍是旧文案）**。
+**当前发布状态（2026-12-24 更新）**：**`dsh-search-switch-dyb@0.2.1` 已发布到 npm**（`registry.npmjs.org`，`latest`；`0.2.0`、`0.1.0` 保留）；公开 GitHub 仓库 `https://github.com/LukeYzb/dsh-search-switch-dyb`（`dsh-plugin` topic 已加）；`main` 与开发分支 `0.2.1` 同一提交，`0.2.0` / `0.1.0` 为旧分支；0.2.1 发布前通过 81 + 242 项测试与 `npm pack --dry-run`；macOS UI 已手动验收通过（0.2.0：2026-12-17，DSH Desktop 0.15.0 / 核心 0.2.3-alpha.3；0.2.1：2026-12-24 复验）。0.2.1 新增整段对话搜索（事件窗口：正文 / 推理 / 工具调用与参数 / 工具结果 / 注入上下文）、来源角色筛选、按轮分组、`Ctrl+F` / `Ctrl+Shift+F` 开关、全局结果键盘导航，并修复轮次编号、第 21 条起结果锚点、分组顺序与 DOM 回退工具调用筛选。0.2.0 的搜索范围 / 大小写 / 整词 / 正则 / 最近搜索与干净 profile 的 tarball 安装、`--dump-config`、宿主模块 import / 卸载验证记录保留。**收录与文案**：`awesome-dsh-plugin` 收录 PR #24227 已于 2026-12-18 合并（条目上线）；2026-12-22 宣传语改为「Switched to fit better / 为更合适做出调试」，市场条目更新 PR #25390（只改 `data/plugins/…yml` 描述）；README / GitHub About / package.json / locale 同步；npm 0.2.1 已发布并更新 package.json 描述；市场条目文案与截图仍为 0.2.0，未重拍。
 
 我一共核查了四件事（2026-11-20，Windows 本机）：
 
@@ -97,7 +97,7 @@ scripts/publish.sh
 - 非 scoped 包默认就是 public，`--access public` 可以不加；
 - 发布不可撤销（24 小时内可 `npm unpublish` 一次，之后只能发新版本）。
 - 新版本刚发出时 registry 可能先只显示 `0.0.0-stage` 占位（`latest` 暂时指向它），约 1–2 分钟后才挂上真实版本；这期间再 `npm publish` 会返回 409，不要重复发。回查：`npm view dsh-search-switch-dyb versions dist-tags --registry https://registry.npmjs.org`；
-- 发布 24 小时内 `dsh plugin add` 必须写明确版本（如 `dsh-search-switch-dyb@0.2.0`），否则 pnpm 会跳过太新的版本。
+- 发布 24 小时内 `dsh plugin add` 必须写明确版本（如 `dsh-search-switch-dyb@0.2.1`），否则 pnpm 会跳过太新的版本。
 
 ## 3. 代码仓库（GitHub）
 
@@ -149,7 +149,7 @@ macOS / Linux 同一条命令（shell 里直接跑即可）。
 
 ## 6. 版本与兼容
 
-- 版本策略：npm 最新已发 **`0.2.0`**（`0.1.0` 保留）；`main` 为 `0.2.0`，当前开发分支 `0.2.1` 尚未发布；之后只修 bug → 补丁号，加功能 → 次版本号。
+- 版本策略：npm 最新已发 **`0.2.1`**（`0.2.0`、`0.1.0` 保留）；`main` 与开发分支 `0.2.1` 同一版本；之后只修 bug → 补丁号，加功能 → 次版本号。
 - `engines.dsh` 写的是 `>=0.2.2-rc.1 <0.3.0`：DSH 0.3 会有破坏性变更，到时候先在本机对着 0.3 跑一遍 `test/test-toolkit.js`、`test/test-full.js` 和真机，再放宽/收紧这个范围。
 - 依赖的宿主侧稳定面：`data-*` 属性、CSS 变量、四个 slot（`conversation.session.header.utilities` / `conversation.input.overlay` / `settings.section` / `settings.section.icon`）；操控开关中心另依赖 0.2.x 的 `configForms` 服务（读写其他插件的 Config）。宿主改 slot 名会直接让对应功能消失，但不会崩，属于可预期降级。
 

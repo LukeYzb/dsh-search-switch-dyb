@@ -54,7 +54,7 @@ dsh plugin --profile web add dsh-search-switch-dyb --registry https://registry.n
 
 ## 验证
 
-`test/` 的 jsdom + React 18 测试 **81 + 242 项**全绿；macOS 手动验收通过（0.2.0：2026-12-17，DSH Desktop 0.15.0 / 核心 0.2.3-alpha.3；0.2.1：2026-12-24 复验通过）；npm tarball 安装 / 卸载在干净 profile 验证通过；Windows 侧由 Windows 设备验收。
+`test/` 的 jsdom + React 18 测试 **81 + 242 项**全绿；0.2.1 发布前通过 `npm pack --dry-run` 自检；macOS 手动验收通过（0.2.0：2026-12-17，DSH Desktop 0.15.0 / 核心 0.2.3-alpha.3；0.2.1：2026-12-24 复验通过）；npm tarball 安装 / 卸载在干净 profile 验证通过（0.2.0）；Windows 侧由 Windows 设备验收。
 
 ## 已知脆弱点
 
@@ -126,7 +126,7 @@ Requires `dsh >= 0.2.2-rc.1 < 0.3.0` and the Web GUI; no build step, no network,
 
 ### Verification
 
-The `test/` suite (jsdom + React 18) passes **81 + 242 checks**; manual verification on macOS passed (0.2.0: 2026-12-17, DSH Desktop 0.15.0 / core 0.2.3-alpha.3; 0.2.1: re-verified 2026-12-24); npm tarball install / uninstall was verified in a clean profile; the Windows side is verified on a Windows device.
+The `test/` suite (jsdom + React 18) passes **81 + 242 checks**; 0.2.1 passed the `npm pack --dry-run` self-check before release; manual verification on macOS passed (0.2.0: 2026-12-17, DSH Desktop 0.15.0 / core 0.2.3-alpha.3; 0.2.1: re-verified 2026-12-24); npm tarball install / uninstall was verified in a clean profile (0.2.0); the Windows side is verified on a Windows device.
 
 ### Known fragile points
 
