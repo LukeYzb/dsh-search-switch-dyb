@@ -23,7 +23,7 @@
 **3. 搜索** — `Ctrl+F`（`⌘F`）搜当前会话，`Ctrl+Shift+F`（`⇧⌘F`）搜全部会话；会话头部有放大镜入口。面板已开时再按同一个快捷键收起，按另一个快捷键保留查询与范围直接切换模式。
 
 - 范围：会话目录 / 会话内容 / 会话全部；选项：`Aa` 区分大小写、`W` 整词（中文不受影响）、`.*` 正则；自动记录最近 8 条搜索。
-- 当前会话：优先搜已加载的整段事件窗口（正文、推理、工具调用与参数、工具结果、注入上下文），按轮分组，可按来源角色筛选；事件窗口不可用时退回扫已加载的 DOM。折叠内容自动展开，0 结果自动往更早历史翻 3 页；模糊匹配（设置开关）在精确命中后补字符间隔 ≤5 的近似命中。
+- 当前会话：优先搜已加载的整段事件窗口（正文、推理、工具调用与参数、工具结果、注入上下文），按轮分组，可按来源角色筛选；事件窗口不可用时退回扫已加载的 DOM。结果按轮次排序，同轮内精确命中在前、模糊匹配（设置开关）的近似命中在后。折叠内容自动展开，0 结果自动往更早历史翻 3 页。
 - 全局：走宿主 `ctx.sessions.search` 索引，需要 profile 里 `session-query-sqlite` 的 `openAt: first-search`；未开启时提示并退回按会话标题 / 路径匹配。宿主索引是字面量查询，大小写 / 整词 / 正则只作用于会话目录和当前会话。结果支持 `↑` / `↓` 选中、`Enter` 打开，计数显示 `n/m`。
 - 高亮用 CSS Custom Highlight API，不插 React DOM；防抖 / 翻页 / 全局请求期间结果末尾显示「搜索中…」；面板下沿可拖，双击横条折叠 / 还原，`Esc` 复位。
 
@@ -54,7 +54,7 @@ dsh plugin --profile web add dsh-search-switch-dyb --registry https://registry.n
 
 ## 验证
 
-`test/` 的 jsdom + React 18 测试 **81 + 238 项**全绿；macOS 手动验收通过（2026-12-17，DSH Desktop 0.15.0 / 核心 0.2.3-alpha.3）；npm tarball 安装 / 卸载在干净 profile 验证通过；Windows 侧由 Windows 设备验收。
+`test/` 的 jsdom + React 18 测试 **81 + 242 项**全绿；macOS 手动验收通过（2026-12-17，DSH Desktop 0.15.0 / 核心 0.2.3-alpha.3）；npm tarball 安装 / 卸载在干净 profile 验证通过；Windows 侧由 Windows 设备验收。
 
 ## 已知脆弱点
 
@@ -95,7 +95,7 @@ Windows 上装测试依赖见 [PUBLISH.md](./PUBLISH.md) 第 1 节。改 `client
 **3. Search** — `Ctrl+F` (`⌘F`) searches this chat, `Ctrl+Shift+F` (`⇧⌘F`) searches all chats; there is also a magnifier in the session header. Pressing the same shortcut again closes the open panel; pressing the other one keeps the query and scope and switches the mode in place.
 
 - Scope: Chat titles / Chat content / All; options: `Aa` case sensitive, `W` whole word (Chinese is unaffected), `.*` regex; the last 8 searches are recorded automatically.
-- This chat: prefers the loaded event window for the whole conversation (text, reasoning, tool calls and arguments, tool results, injected context), grouped by turn and filterable by source role; falls back to scanning the loaded DOM when no event window is available. Collapsed content is auto-expanded, and 3 older pages are paged automatically when there are no hits; fuzzy matching (a setting) appends near hits with gaps of at most 5 characters after exact hits.
+- This chat: prefers the loaded event window for the whole conversation (text, reasoning, tool calls and arguments, tool results, injected context), grouped by turn and filterable by source role; falls back to scanning the loaded DOM when no event window is available. Results are ordered by turn, with exact hits before fuzzy near hits (a setting, gaps of at most 5 characters) inside each turn. Collapsed content is auto-expanded, and 3 older pages are paged automatically when there are no hits.
 - All chats: uses the host's `ctx.sessions.search` index; the profile needs `session-query-sqlite` with `openAt: first-search`, otherwise the panel says so and falls back to title / path matching. The host index is a literal query, so case / whole word / regex apply only to chat titles and this chat. Results support `↑` / `↓` selection and `Enter` to open, with an `n/m` counter.
 - Highlights use the CSS Custom Highlight API (no DOM nodes inserted into React's tree); an animated "Searching…" row sits at the end of the results during debounce / paging / the global request; drag the panel's bottom edge, double-click the bar to collapse / restore, `Esc` resets.
 
@@ -126,7 +126,7 @@ Requires `dsh >= 0.2.2-rc.1 < 0.3.0` and the Web GUI; no build step, no network,
 
 ### Verification
 
-The `test/` suite (jsdom + React 18) passes **81 + 238 checks**; manual verification on macOS passed (2026-12-17, DSH Desktop 0.15.0 / core 0.2.3-alpha.3); npm tarball install / uninstall was verified in a clean profile; the Windows side is verified on a Windows device.
+The `test/` suite (jsdom + React 18) passes **81 + 242 checks**; manual verification on macOS passed (2026-12-17, DSH Desktop 0.15.0 / core 0.2.3-alpha.3); npm tarball install / uninstall was verified in a clean profile; the Windows side is verified on a Windows device.
 
 ### Known fragile points
 

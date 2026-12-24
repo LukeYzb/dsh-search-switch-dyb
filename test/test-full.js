@@ -85,31 +85,31 @@ async function runDomSuite() {
 		<div id="root">
 			<div data-conversation-scroll>
 				<div data-chat-flow>
-					<div data-chat-flow-key="k1" data-chat-flow-kind="message" data-chat-turn="0">
+					<div data-chat-flow-key="k1" data-chat-flow-kind="message" data-chat-turn="1">
 						<div data-message-bubble><p>帮我把输入框高度调整一下</p></div>
 					</div>
-					<div data-chat-flow-key="k2" data-chat-flow-kind="tool" data-chat-turn="0">
+					<div data-chat-flow-key="k2" data-chat-flow-kind="tool" data-chat-turn="1">
 						<div data-tool="Pwsh"><pre>输入框高度上限是 336px</pre></div>
 					</div>
-					<div data-chat-flow-key="k3" data-chat-flow-kind="message" data-chat-turn="1">
+					<div data-chat-flow-key="k3" data-chat-flow-kind="message" data-chat-turn="2">
 						<div hidden="until-found"><span>折叠里的输入框高度说明</span></div>
 					</div>
-					<div data-chat-flow-key="k4" data-chat-flow-kind="message" data-chat-turn="2">
+					<div data-chat-flow-key="k4" data-chat-flow-kind="message" data-chat-turn="3">
 						<div>输入框的当前高度已经够用</div>
 					</div>
-					<div data-chat-flow-key="k5" data-chat-flow-kind="message" data-chat-turn="3">
+					<div data-chat-flow-key="k5" data-chat-flow-kind="message" data-chat-turn="4">
 						<div>输入框里写了很多东西但后面只有高这一个字</div>
 					</div>
-					<div data-chat-flow-key="k6" data-chat-flow-kind="message" data-chat-turn="4">
+					<div data-chat-flow-key="k6" data-chat-flow-kind="message" data-chat-turn="5">
 						<div>输12345高</div>
 					</div>
-					<div data-chat-flow-key="k7" data-chat-flow-kind="message" data-chat-turn="5">
+					<div data-chat-flow-key="k7" data-chat-flow-kind="message" data-chat-turn="6">
 						<div>输123456高</div>
 					</div>
-					<div data-chat-flow-key="k8" data-chat-flow-kind="message" data-chat-turn="6">
+					<div data-chat-flow-key="k8" data-chat-flow-kind="message" data-chat-turn="7">
 						<div>输入框高度输入框高度</div>
 					</div>
-					<div data-chat-flow-key="k9" data-chat-flow-kind="message" data-chat-turn="7">
+					<div data-chat-flow-key="k9" data-chat-flow-kind="message" data-chat-turn="8">
 						<div><button type="button">输入框高度按钮噪声</button><span aria-hidden="true">输入框高度 aria 噪声</span></div>
 					</div>
 				</div>
@@ -583,6 +583,15 @@ async function runDomSuite() {
 	await tick(320);
 	check("exact rows (k1,k2,k3,k8 + near k4)", rows().length === 5, "rows=" + rows().length);
 	check("count label", panel.querySelector(".ctk-count").textContent === "1/5", panel.querySelector(".ctk-count").textContent);
+	check(
+		"turn groups follow 1-based turns with fuzzy near results sorted in",
+		Array.from(panel.querySelectorAll(".ctk-group"))
+			.map((node) => node.textContent)
+			.join("|") === "第 1 轮|第 2 轮|第 3 轮|第 7 轮",
+		Array.from(panel.querySelectorAll(".ctk-group"))
+			.map((node) => node.textContent)
+			.join("|"),
+	);
 	check(
 		"noise excluded (composer/button/aria)",
 		Array.from(rows()).every(
@@ -1653,7 +1662,7 @@ async function runDomSuite() {
 	);
 
 	eventEntries = [
-		{ type: "event", event: { type: "turn/start", seq: 1, time: 1, data: { turn: 0 } } },
+		{ type: "event", event: { type: "turn/start", seq: 1, time: 1, data: { turn: 1 } } },
 		{
 			type: "event",
 			event: {
@@ -1675,7 +1684,7 @@ async function runDomSuite() {
 				seq: 3,
 				time: 3,
 				data: {
-					turn: 0,
+					turn: 1,
 					step: 0,
 					message: {
 						id: "ev-2",
@@ -1697,7 +1706,7 @@ async function runDomSuite() {
 				seq: 4,
 				time: 4,
 				data: {
-					turn: 0,
+					turn: 1,
 					step: 0,
 					callId: "call-1",
 					name: "Pwsh",
@@ -1712,7 +1721,7 @@ async function runDomSuite() {
 				seq: 5,
 				time: 5,
 				data: {
-					turn: 0,
+					turn: 1,
 					step: 0,
 					message: {
 						id: "ev-3",
@@ -1725,7 +1734,7 @@ async function runDomSuite() {
 				},
 			},
 		},
-		{ type: "event", event: { type: "turn/start", seq: 6, time: 6, data: { turn: 1 } } },
+		{ type: "event", event: { type: "turn/start", seq: 6, time: 6, data: { turn: 2 } } },
 		{
 			type: "event",
 			event: {
@@ -1798,7 +1807,7 @@ async function runDomSuite() {
 				seq: 8,
 				time: 8,
 				data: {
-					turn: 1,
+					turn: 2,
 					step: 0,
 					message: {
 						id: "ev-5",
@@ -1821,6 +1830,85 @@ async function runDomSuite() {
 	await closeFind(findPanel);
 	eventEntries = null;
 	for (const listener of [...eventListeners]) listener();
+	await tick(80);
+
+	console.log("# X2. DOM 回退下的来源角色");
+	findPanel = await openFind(false);
+	findInput = findPanel.querySelector(".ctk-input");
+	setInputValue(findInput, "输入框高度");
+	await tick(420);
+	click(roleButton("工具调用"));
+	await tick(420);
+	check(
+		"dom fallback: tool call filter returns the tool card",
+		findPanel.querySelectorAll(".ctk-row").length === 1 && findPanel.textContent.includes("336px"),
+		"rows=" + findPanel.querySelectorAll(".ctk-row").length,
+	);
+	await closeFind(findPanel);
+
+	console.log("# Y. 第 21 条事件命中的延迟锚点");
+	const lazyRow = document.createElement("div");
+	lazyRow.setAttribute("data-chat-flow-key", "k-lazy");
+	lazyRow.setAttribute("data-chat-flow-kind", "message");
+	lazyRow.setAttribute("data-chat-turn", "2");
+	lazyRow.textContent = "懒锚专用词";
+	const lazyFlow = document.querySelector("[data-chat-flow]");
+	lazyFlow.appendChild(lazyRow);
+	eventEntries = [
+		{ type: "event", event: { type: "turn/start", seq: 1, time: 1, data: { turn: 1 } } },
+		...Array.from({ length: 20 }, (_, index) => ({
+			type: "event",
+			event: {
+				type: "user/message",
+				seq: 2 + index,
+				time: 2 + index,
+				data: {
+					id: "lazy-user-" + index,
+					role: "user",
+					source: { kind: "user" },
+					content: [{ type: "text", text: "懒锚专用词" }],
+				},
+			},
+		})),
+		{ type: "event", event: { type: "turn/start", seq: 22, time: 22, data: { turn: 2 } } },
+		{
+			type: "event",
+			event: {
+				type: "assistant/message",
+				seq: 23,
+				time: 23,
+				data: {
+					turn: 2,
+					step: 0,
+					message: {
+						id: "lazy-assistant",
+						role: "assistant",
+						source: { kind: "model", provider: "p", model: "m" },
+						content: [{ type: "text", text: "懒锚专用词" }],
+					},
+					stream: [],
+				},
+			},
+		},
+	];
+	findPanel = await openFind(false);
+	findInput = findPanel.querySelector(".ctk-input");
+	setInputValue(findInput, "懒锚专用词");
+	await tick(520);
+	const lazyRows = findPanel.querySelectorAll(".ctk-row");
+	check("events: 21st result present", lazyRows.length === 21, "rows=" + lazyRows.length);
+	lazyRows[20].dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+	await tick(80);
+	const lazyCurrent = highlights.get("dsh-search-switch-dyb-current");
+	check(
+		"events: 21st result anchors lazily",
+		lazyCurrent !== undefined && lazyCurrent.ranges.length > 0,
+		lazyCurrent && lazyCurrent.ranges.length,
+	);
+	await closeFind(findPanel);
+	eventEntries = null;
+	for (const listener of [...eventListeners]) listener();
+	lazyRow.remove();
 	await tick(80);
 
 	headerRoot.unmount();

@@ -1448,10 +1448,11 @@ window.__ModuleLoader__.load({
 			return records;
 		}
 
-		/** 角色筛选是否接受该来源。DOM 的 tool 归到「工具结果」，other 归到「上下文」。 */
+		/** 角色筛选是否接受该来源。DOM 的 tool 同时归到「工具调用 / 工具结果」，other 归到「上下文」。 */
 		function recordRoleOk(kind, role) {
 			if (role === undefined || role === null || role === "all") return true;
 			if (role === "toolResult") return kind === "toolResult" || kind === "tool";
+			if (role === "toolCall") return kind === "toolCall" || kind === "tool";
 			if (role === "context") return kind === "context" || kind === "other";
 			return kind === role;
 		}
@@ -1599,6 +1600,28 @@ window.__ModuleLoader__.load({
 			return recordCacheValue;
 		}
 
+		/** 轮次排序键：没有轮次信息的命中放在最后。 */
+		function turnOrderOf(match) {
+			if (match.turn === null || match.turn === undefined || match.turn === "") {
+				return Number.POSITIVE_INFINITY;
+			}
+			const value = Number(match.turn);
+			return Number.isFinite(value) ? value : Number.POSITIVE_INFINITY;
+		}
+
+		/** 按轮次稳定排序：同轮内保持精确命中在前、近似命中在后。 */
+		function sortMatchesByTurn(matches) {
+			return matches
+				.map((match, index) => ({ match, index }))
+				.sort((left, right) => {
+					const a = turnOrderOf(left.match);
+					const b = turnOrderOf(right.match);
+					if (a !== b) return a - b;
+					return left.index - right.index;
+				})
+				.map((item) => item.match);
+		}
+
 		/** 当前会话搜索入口：有事件窗口就搜整段对话，没有就退回已渲染 DOM。 */
 		function searchCurrent(sessionId, query, fuzzy, flags, role) {
 			const entries =
@@ -1606,10 +1629,16 @@ window.__ModuleLoader__.load({
 					? sessionEventReader(sessionId)
 					: null;
 			const records = entries !== null && entries !== undefined ? recordsOf(entries) : null;
-			if (records !== null && records.length > 0) return searchRecords(records, query, fuzzy, flags, role);
-			const dom = searchConversation(query, fuzzy, flags);
-			if (role === undefined || role === null || role === "all") return dom;
-			return dom.filter((match) => recordRoleOk(match.kind, role));
+			let found;
+			if (records !== null && records.length > 0) {
+				found = searchRecords(records, query, fuzzy, flags, role);
+			} else {
+				found = searchConversation(query, fuzzy, flags);
+				if (role !== undefined && role !== null && role !== "all") {
+					found = found.filter((match) => recordRoleOk(match.kind, role));
+				}
+			}
+			return sortMatchesByTurn(found.slice(0, FIND_MAX_MATCHES));
 		}
 
 		function rowOf(range) {
@@ -1973,10 +2002,25 @@ window.__ModuleLoader__.load({
 				if (found.length === 0) return;
 				rememberQuery(queryRef.current);
 				const next = ((index % found.length) + found.length) % found.length;
+				const match = found[next];
+				// 事件命中的 DOM 锚点最多预先算 20 条；选中后面的结果时按需补算，保证高亮与滚动。
+				if (
+					match !== undefined &&
+					match.eventBased === true &&
+					(match.anchor === null || match.anchor === undefined) &&
+					match.record !== undefined
+				) {
+					const compiled = compileFindQuery(queryRef.current, flagsRef.current);
+					if (!compiled.invalid) {
+						const dom = domAnchorFor(match.record, compiled, getSettings().fuzzy);
+						match.ranges = dom.ranges;
+						match.anchor = dom.anchor;
+					}
+				}
 				currentRef.current = next;
 				setCurrent(next);
 				paintHighlights(found, next);
-				revealAndScroll(found[next].anchor);
+				revealAndScroll(match === undefined ? null : match.anchor);
 			}, [rememberQuery]);
 
 			const step = React.useCallback(
@@ -2507,7 +2551,7 @@ window.__ModuleLoader__.load({
 								h(
 									"div",
 									{ className: "ctk-group", key: "group-" + index, role: "presentation" },
-									fill(t("turn"), { n: Number(turnKey) + 1 }),
+									fill(t("turn"), { n: Number(turnKey) }),
 								),
 							);
 						}
