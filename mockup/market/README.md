@@ -4,13 +4,13 @@
 
 ## 文件
 
-- `10-overview.zh.png` / `10-overview.en.png`：四个功能总览（确认按钮靠左、`@` 会话模糊、搜索、输入框高度）
-- `11-search.zh.png` / `11-search.en.png`：当前会话 + 全局搜索（`⌘F` / `⇧⌘F`、会话目录 / 内容 / 全部、Aa / W / .*、标题先出、搜索中行）
+- `10-overview.zh.png` / `10-overview.en.png`：四个功能总览（确认按钮靠左、`@` 会话模糊、整段对话搜索、输入框高度）
+- `11-search.zh.png` / `11-search.en.png`：当前会话（范围「会话全部」、整段事件窗口、来源角色筛选、按轮分组）与全部会话（范围「会话目录」、键盘导航）双面板；来源角色栏仅在当前会话且范围不是「会话目录」时显示（`⌘F` / `⇧⌘F`）
 - `12-settings.zh.png` / `12-settings.en.png`：「搜索和布局」设置分区 + 操控开关中心
 
 ## 生成源
 
-`market.html` 是唯一生成源（当前标 `0.2.0`），`?view=overview|search|settings&lang=zh|en`。
+`market.html` 是唯一生成源（当前标 `0.2.1`），`?view=overview|search|settings&lang=zh|en`。
 
 Windows（Edge/Chrome 均可）：
 

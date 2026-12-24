@@ -10,7 +10,7 @@
 
 ![功能总览](https://raw.githubusercontent.com/LukeYzb/dsh-search-switch-dyb/main/assets/screenshots/10-overview.zh.png)
 
-| 搜索：当前会话 / 全部会话（目录 / 内容 / 全部、大小写 / 整词 / 正则） | 设置分区 + 操控开关中心 |
+| 搜索：整段对话 / 全部会话（来源角色、按轮分组、大小写 / 整词 / 正则、键盘导航） | 设置分区 + 操控开关中心 |
 |---|---|
 | ![搜索](https://raw.githubusercontent.com/LukeYzb/dsh-search-switch-dyb/main/assets/screenshots/11-search.zh.png) | ![设置](https://raw.githubusercontent.com/LukeYzb/dsh-search-switch-dyb/main/assets/screenshots/12-settings.zh.png) |
 
@@ -80,7 +80,7 @@ Windows 上装测试依赖见 [PUBLISH.md](./PUBLISH.md) 第 1 节。改 `client
 
 ![Overview](https://raw.githubusercontent.com/LukeYzb/dsh-search-switch-dyb/main/assets/screenshots/10-overview.en.png)
 
-| Search: this chat / all chats (titles / content / all, case / whole word / regex) | Settings section + switch hub |
+| Search: whole chat / all chats (source roles, turn groups, case / whole word / regex, keyboard nav) | Settings section + switch hub |
 |---|---|
 | ![Search](https://raw.githubusercontent.com/LukeYzb/dsh-search-switch-dyb/main/assets/screenshots/11-search.en.png) | ![Settings](https://raw.githubusercontent.com/LukeYzb/dsh-search-switch-dyb/main/assets/screenshots/12-settings.en.png) |
 

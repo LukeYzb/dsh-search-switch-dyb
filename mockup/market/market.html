@@ -121,6 +121,16 @@
   .find-filters .scope span{font-size:11px;line-height:16px;padding:3px 8px;border-radius:6px;color:#9aa2ae;white-space:nowrap}
   .find-filters .scope span.on{background:rgba(255,255,255,.14);color:#f0f3f8}
   .find-filters .opt{font-size:11px;line-height:16px;font-weight:600;color:#9aa2ae;padding:3px 6px;border:1px solid transparent;border-radius:6px}
+  .find-filters .opt.on{color:#fff;border-color:rgba(76,141,255,.45);background:rgba(76,141,255,.16)}
+  .search-pair{position:absolute;left:16px;right:16px;top:60px;bottom:16px;display:flex;gap:12px;z-index:3}
+  .search-pair .find{position:relative;left:auto;top:auto;width:auto;height:auto;flex:1;min-width:0;box-shadow:0 14px 40px rgba(0,0,0,.35)}
+  .find-roles{display:flex;align-items:center;gap:3px;padding:5px 9px;border-bottom:1px solid var(--line);flex:none;overflow:hidden;white-space:nowrap}
+  .role-chip{display:inline-flex;align-items:center;height:20px;padding:0 6px;border-radius:999px;background:transparent;color:var(--dim);font-size:10px;line-height:1;flex:none}
+  .role-chip.on{background:rgba(255,255,255,.11);color:#f0f3f8}
+  .turn-group{padding:7px 8px 2px;font-size:10px;line-height:14px;letter-spacing:.04em;color:var(--dim)}
+  .r-meta .rtag.tone-user{color:#c8d7ff;background:rgba(76,141,255,.14);border-color:rgba(76,141,255,.22)}
+  .r-meta .rtag.tone-assistant{color:#c9e6d5;background:rgba(78,203,139,.1);border-color:rgba(78,203,139,.18)}
+  .r-meta .rtag.tone-tool{color:#ffd18d;background:rgba(255,180,84,.1);border-color:rgba(255,180,84,.2)}
   .view[data-view="search"] .surface-chat{display:none}
   .surface-chat{position:absolute;inset:46px 0 0;padding:24px 26px;display:flex;flex-direction:column;gap:14px;background:linear-gradient(180deg,rgba(255,255,255,.012),transparent 50%)}
   .surface-chat .msg{max-width:78%}
@@ -183,22 +193,22 @@
 <section class="view" data-view="overview">
   <div class="stage">
     <div class="topbar">
-      <div class="brand"><img src="../../icon.svg" alt=""><span><b>Search &amp; Switch</b><span class="badge">dsh-search-switch-dyb · 0.2.0</span></span></div>
+      <div class="brand"><img src="../../icon.svg" alt=""><span><b>Search &amp; Switch</b><span class="badge">dsh-search-switch-dyb · 0.2.1</span></span></div>
       <div class="top-note"><span class="zh">DSH 插件 · 对话界面修正</span><span class="en">DSH plugin · conversation UI fixes</span></div>
     </div>
     <div class="layout">
       <div class="copy">
         <div class="eyebrow"><span class="zh">4 个可单独开关的修正</span><span class="en">4 switchable tweaks</span></div>
         <h1><span class="zh">四个界面修正，<br><em>一个插件</em></span><span class="en">Four UI fixes.<br><em>One plugin.</em></span></h1>
-        <p class="sub"><span class="zh">确认按钮、输入框、当前会话搜索、全局搜索——都在这一处，<b>每项都能单独关掉</b>。</span><span class="en">Decision buttons, composer, in-chat search and global search — all in one plugin, <b>each switchable</b>.</span></p>
+        <p class="sub"><span class="zh">确认按钮、输入框、整段对话搜索、全局搜索——都在这一处，<b>每项都能单独关掉</b>。</span><span class="en">Decision buttons, composer, whole-chat search and global search — all in one plugin, <b>each switchable</b>.</span></p>
         <div class="features">
           <div class="feature"><span class="num">1</span><div><b><span class="zh">确认按钮靠左</span><span class="en">Buttons on the left</span></b><small><span class="zh">审批 / 提问 / 计划确认</span><span class="en">Approvals, questions, plan review</span></small></div></div>
           <div class="feature"><span class="num">2</span><div><b><span class="zh">@ 会话模糊</span><span class="en">Fuzzy @ sessions</span></b><small><span class="zh">乱序、多词也能命中</span><span class="en">Out-of-order and multi-word hits</span></small></div></div>
-          <div class="feature"><span class="num">3</span><div><b><span class="zh">搜当前 / 全部会话</span><span class="en">Find this / every chat</span></b><small><span class="zh">⌘F · ⇧⌘F · 分批出结果</span><span class="en">⌘F · ⇧⌘F · results stream in</span></small></div></div>
+          <div class="feature"><span class="num">3</span><div><b><span class="zh">整段对话搜索</span><span class="en">Whole-chat search</span></b><small><span class="zh">来源角色 · 按轮分组 · ⌘F / ⇧⌘F</span><span class="en">Role filters · turns · ⌘F/⇧⌘F</span></small></div></div>
           <div class="feature"><span class="num">4</span><div><b><span class="zh">输入框高度</span><span class="en">Composer height</span></b><small><span class="zh">三行–500px · 双击折叠</span><span class="en">3 lines–500px · double-click collapse</span></small></div></div>
         </div>
         <div class="pills" style="margin-top:22px">
-          <span class="pill">DSH Desktop</span><span class="pill">Windows / macOS</span><span class="pill">中文 / English</span>
+          <span class="pill">DSH Desktop</span><span class="pill">Windows / macOS</span><span class="pill">中文 / English</span><span class="pill blue">↑↓ 全局键盘导航</span>
         </div>
       </div>
       <div class="scene">
@@ -249,22 +259,23 @@
 <section class="view" data-view="search">
   <div class="stage">
     <div class="topbar">
-      <div class="brand"><img src="../../icon.svg" alt=""><span><b>Search &amp; Switch</b><span class="badge">dsh-search-switch-dyb · 0.2.0</span></span></div>
+      <div class="brand"><img src="../../icon.svg" alt=""><span><b>Search &amp; Switch</b><span class="badge">dsh-search-switch-dyb · 0.2.1</span></span></div>
       <div class="top-note"><span class="zh">DSH 插件 · 会话搜索</span><span class="en">DSH plugin · conversation search</span></div>
     </div>
     <div class="layout">
       <div class="copy">
-        <div class="eyebrow"><span class="zh">当前会话 + 全局</span><span class="en">This chat + every chat</span></div>
-        <h1><span class="zh">搜当前会话，<br><em>也搜所有会话</em></span><span class="en">Search this chat.<br><em>Or every chat.</em></span></h1>
-        <p class="sub"><span class="zh">精确命中优先，模糊补全；目录 / 内容 / 全部三种范围，支持大小写、整词、正则与最近搜索，<b>结果不用等齐</b>。</span><span class="en">Exact first, fuzzy fallback; titles, content or both, with case, whole-word, regex and recent searches — <b>results stream in</b>.</span></p>
+        <div class="eyebrow"><span class="zh">整段对话 + 全部会话</span><span class="en">Whole chat + every chat</span></div>
+        <h1><span class="zh">搜整段对话，<br><em>也搜所有会话</em></span><span class="en">Whole-chat search.<br><em>Or every chat.</em></span></h1>
+        <p class="sub"><span class="zh">当前会话搜整段事件窗口——推理、工具调用、工具结果、注入上下文；可按<b>来源角色</b>筛选、按轮分组。全部会话结果还能用<b>键盘直接选</b>。</span><span class="en">This chat searches the whole event window — reasoning, tool calls, tool results, injected context — filterable by <b>source role</b> and grouped by turn. Every-chat results are <b>keyboard-navigable</b>.</span></p>
         <div class="keys">
-          <span class="key">⌘F</span><span class="key">⇧⌘F</span><span class="label" data-zh="本会话 / 全部会话" data-en="this chat / all chats"></span>
+          <span class="key">⌘F</span><span class="key">⇧⌘F</span><span class="label" data-zh="同键收起 · 异键切换" data-en="same to close · other to switch"></span>
         </div>
         <div class="pills">
-          <span class="pill blue" data-zh="标题即时匹配" data-en="Titles match instantly"></span>
-          <span class="pill" data-zh="消息内容随后追加" data-en="Message hits follow"></span>
-          <span class="pill" data-zh="目录 / 内容 / 全部" data-en="Titles / content / all"></span>
-          <span class="pill" data-zh="Aa 大小写 · W 整词 · .* 正则" data-en="Aa case · W whole word · .* regex"></span>
+          <span class="pill blue" data-zh="整段事件窗口" data-en="Whole event window"></span>
+          <span class="pill" data-zh="来源角色" data-en="Source role"></span>
+          <span class="pill" data-zh="按轮分组" data-en="Grouped by turn"></span>
+          <span class="pill" data-zh="↑↓ 全局键盘导航" data-en="↑↓ global keyboard nav"></span>
+          <span class="pill" data-zh="Aa · W · .*" data-en="Aa · W · .*"></span>
           <span class="pill" data-zh="最近搜索" data-en="Recent searches"></span>
         </div>
       </div>
@@ -272,62 +283,105 @@
         <div class="window">
           <div class="titlebar">
             <span class="dots"><i></i><i></i><i></i></span>
-            <span class="title" data-zh="全部会话" data-en="All conversations"></span>
+            <span class="title" data-zh="搜索" data-en="Search"></span>
             <span class="spacer"></span>
             <span class="ticon">⋯</span>
           </div>
-          <div class="surface-chat">
-            <div class="msg user"><span data-zh="发布前检查清单还差什么？" data-en="What is still missing from the release checklist?"></span></div>
-            <div class="msg assistant"><span class="zh">还差回滚步骤。发布前检查要覆盖权限、迁移、回滚三项。</span><span class="en">A rollback step. The <span class="hl">release</span> checklist must cover permissions, migrations and rollback.</span></div>
-            <div class="msg user"><span data-zh="把上次发布前检查的结论找出来。" data-en="Find the conclusions from the last release check."></span></div>
-          </div>
-          <div class="search-extra">
-            <div class="note-card"><div class="nt"><span class="ndot"></span><span class="zh">标题先出</span><span class="en">Titles first</span></div><div class="nd"><span class="zh">本地标题 / 路径匹配立刻显示，不用等全文索引。</span><span class="en">Local title and path matches appear immediately, without waiting for the index.</span></div></div>
-            <div class="note-card"><div class="nt"><span class="ndot"></span><span class="zh">内容随后</span><span class="en">Content follows</span></div><div class="nd"><span class="zh">宿主返回消息命中后追加在前面，同一会话去重。</span><span class="en">Message hits are prepended when the host returns; duplicates are removed per session.</span></div></div>
-          </div>
-          <div class="find">
-            <div class="find-bar">
-              <span class="mag">⌕</span>
-              <span class="find-input" data-zh="发布前检查" data-en="release checklist"></span>
-              <span class="find-count">6 / 12</span>
-              <span class="mode" data-zh="全部会话" data-en="All chats"></span>
-              <span class="find-close">×</span>
+          <div class="search-pair">
+            <div class="find">
+              <div class="find-bar">
+                <span class="mag">⌕</span>
+                <span class="find-input" data-zh="发布前检查" data-en="release checklist"></span>
+                <span class="find-count">2 / 6</span>
+                <span class="mode" data-zh="当前会话" data-en="This chat"></span>
+                <span class="find-close">×</span>
+              </div>
+              <div class="find-filters">
+                <span class="scope"><span data-zh="会话目录" data-en="Chat titles"></span><span data-zh="会话内容" data-en="Chat content"></span><span class="on" data-zh="会话全部" data-en="All"></span></span>
+                <span class="opts"><span class="opt">Aa</span><span class="opt">W</span><span class="opt">.*</span></span>
+              </div>
+              <div class="find-roles" role="group" data-zh-title="来源角色" data-en-title="Source role">
+                <span class="role-chip on" data-zh="全部" data-en="All"></span>
+                <span class="role-chip" data-zh="你" data-en="You"></span>
+                <span class="role-chip" data-zh="助手" data-en="Assistant"></span>
+                <span class="role-chip" data-zh="推理" data-en="Reasoning"></span>
+                <span class="role-chip" data-zh="工具调用" data-en="Tool call"></span>
+                <span class="role-chip" data-zh="工具结果" data-en="Tool result"></span>
+                <span class="role-chip" data-zh="上下文" data-en="Context"></span>
+              </div>
+              <div class="find-list">
+                <div class="turn-group" data-zh="第 2 轮" data-en="Turn 2"></div>
+                <div class="result active">
+                  <div class="r-meta"><span class="rtag tone-user" data-zh="你" data-en="You"></span></div>
+                  <div class="snippet"><span class="zh">把上次<mark>发布前检查</mark>的结论找出来，这次包含回滚步骤。</span><span class="en">Find the last <mark>release checklist</mark> conclusions, including rollback.</span></div>
+                </div>
+                <div class="result">
+                  <div class="r-meta"><span class="rtag tone-assistant" data-zh="助手" data-en="Assistant"></span></div>
+                  <div class="snippet"><span class="zh"><mark>发布前检查</mark>清单里还差回滚步骤。</span><span class="en">The <mark>release checklist</mark> still lacks a rollback step.</span></div>
+                </div>
+                <div class="result">
+                  <div class="r-meta"><span class="rtag tone-assistant" data-zh="推理" data-en="Reasoning"></span></div>
+                  <div class="snippet"><span class="zh">需要把<mark>发布前检查</mark>拆成权限、迁移、回滚三项。</span><span class="en">Split the <mark>release checklist</mark> into permissions, migrations, rollback.</span></div>
+                </div>
+                <div class="turn-group" data-zh="第 3 轮" data-en="Turn 3"></div>
+                <div class="result">
+                  <div class="r-meta"><span class="rtag tone-tool" data-zh="工具调用" data-en="Tool call"></span><span class="rtag" data-zh="Pwsh" data-en="Pwsh"></span></div>
+                  <div class="snippet"><span class="zh"><mark>发布前检查</mark>脚本：release-check.ps1</span><span class="en"><mark>Release checklist</mark> script: release-check.ps1</span></div>
+                </div>
+                <div class="result">
+                  <div class="r-meta"><span class="rtag tone-tool" data-zh="工具结果" data-en="Tool result"></span><span class="rtag" data-zh="Pwsh" data-en="Pwsh"></span></div>
+                  <div class="snippet"><span class="zh"><mark>发布前检查</mark>通过：权限、迁移、回滚 3 项。</span><span class="en"><mark>Release checklist</mark> passed: permissions, migrations, rollback.</span></div>
+                </div>
+                <div class="result">
+                  <div class="r-meta"><span class="rtag tone-assistant" data-zh="助手" data-en="Assistant"></span></div>
+                  <div class="snippet"><span class="zh"><mark>发布前检查</mark>已完成，可以进入发布。</span><span class="en"><mark>Release checklist</mark> complete; ready to ship.</span></div>
+                </div>
+                <div class="searching"><span class="spinner"></span><span data-zh="搜索中…" data-en="Searching…"></span></div>
+              </div>
             </div>
-            <div class="find-filters">
-              <span class="scope"><span data-zh="会话目录" data-en="Chat titles"></span><span data-zh="会话内容" data-en="Chat content"></span><span class="on" data-zh="会话全部" data-en="All"></span></span>
-              <span class="opts"><span class="opt">Aa</span><span class="opt">W</span><span class="opt">.*</span></span>
-            </div>
-            <div class="find-list">
-              <div class="result active">
-                <div class="r-meta"><span class="rtag blue" data-zh="标题匹配" data-en="Title match"></span><span class="rtag" data-zh="会话" data-en="Session"></span></div>
-                <div class="rtitle"><span class="zh">发布前<mark>检查</mark>清单</span><span class="en">Release <mark>checklist</mark></span></div>
-                <div class="snippet"><span class="zh">发布前<mark>检查</mark>清单 · 上线前 10 项确认</span><span class="en">Release <mark>checklist</mark> · 10 pre-launch checks</span></div>
+            <div class="find">
+              <div class="find-bar">
+                <span class="mag">⌕</span>
+                <span class="find-input" data-zh="发布前检查" data-en="release checklist"></span>
+                <span class="find-count">1 / 5</span>
+                <span class="mode" data-zh="全部会话" data-en="All chats"></span>
+                <span class="find-close">×</span>
               </div>
-              <div class="result">
-                <div class="r-meta"><span class="rtag" data-zh="助手" data-en="Assistant"></span><span class="rtag" data-zh="发布计划" data-en="Release plan"></span></div>
-                <div class="snippet"><span class="zh">发布前<mark>检查</mark>清单里还差回滚步骤。</span><span class="en">The release <mark>checklist</mark> still lacks a rollback step.</span></div>
+              <div class="find-filters">
+                <span class="scope"><span class="on" data-zh="会话目录" data-en="Chat titles"></span><span data-zh="会话内容" data-en="Chat content"></span><span data-zh="会话全部" data-en="All"></span></span>
+                <span class="opts"><span class="opt">Aa</span><span class="opt">W</span><span class="opt">.*</span></span>
               </div>
-              <div class="result">
-                <div class="r-meta"><span class="rtag" data-zh="工具" data-en="Tool"></span><span class="rtag" data-zh="Pwsh" data-en="Pwsh"></span></div>
-                <div class="snippet"><span class="zh">发布前<mark>检查</mark>：权限、迁移、回滚。</span><span class="en"><mark>Release checklist</mark>: permissions, migrations, rollback.</span></div>
+              <div class="find-list">
+                <div class="result active">
+                  <div class="r-meta"><span class="rtag blue" data-zh="标题匹配" data-en="Title match"></span><span class="rtag" data-zh="会话" data-en="Session"></span></div>
+                  <div class="rtitle"><span class="zh">发布前<mark>检查</mark>清单</span><span class="en">Release <mark>checklist</mark></span></div>
+                  <div class="snippet"><span class="zh">~/projects/release</span><span class="en">~/projects/release</span></div>
+                </div>
+                <div class="result">
+                  <div class="r-meta"><span class="rtag blue" data-zh="标题匹配" data-en="Title match"></span><span class="rtag" data-zh="会话" data-en="Session"></span></div>
+                  <div class="rtitle"><span class="zh">发布前<mark>检查</mark>脚本</span><span class="en">Release <mark>checklist</mark> script</span></div>
+                  <div class="snippet"><span class="zh">~/scripts/release</span><span class="en">~/scripts/release</span></div>
+                </div>
+                <div class="result">
+                  <div class="r-meta"><span class="rtag blue" data-zh="标题匹配" data-en="Title match"></span><span class="rtag" data-zh="会话" data-en="Session"></span></div>
+                  <div class="rtitle"><span class="zh">发布前<mark>检查</mark> · 回滚演练</span><span class="en">Release <mark>checklist</mark> · rollback drill</span></div>
+                  <div class="snippet"><span class="zh">~/projects/release-drill</span><span class="en">~/projects/release-drill</span></div>
+                </div>
+                <div class="result">
+                  <div class="r-meta"><span class="rtag blue" data-zh="标题匹配" data-en="Title match"></span><span class="rtag" data-zh="会话" data-en="Session"></span></div>
+                  <div class="rtitle"><span class="zh">发布前<mark>检查</mark>结论</span><span class="en">Release <mark>checklist</mark> results</span></div>
+                  <div class="snippet"><span class="zh">~/projects/release/notes</span><span class="en">~/projects/release/notes</span></div>
+                </div>
+                <div class="result">
+                  <div class="r-meta"><span class="rtag blue" data-zh="标题匹配" data-en="Title match"></span><span class="rtag" data-zh="会话" data-en="Session"></span></div>
+                  <div class="rtitle"><span class="zh">发布前<mark>检查</mark>记录</span><span class="en">Release <mark>checklist</mark> notes</span></div>
+                  <div class="snippet"><span class="zh">~/projects/release/notes</span><span class="en">~/projects/release/notes</span></div>
+                </div>
               </div>
-              <div class="result">
-                <div class="r-meta"><span class="rtag amber" data-zh="近似" data-en="Near"></span><span class="rtag" data-zh="助手" data-en="Assistant"></span></div>
-                <div class="snippet"><span class="zh">发布期间<mark>检查</mark>发布页上的回滚入口。</span><span class="en">During release, <mark>check</mark> the rollback entry on the release page.</span></div>
+              <div class="find-foot">
+                <span class="hint" style="margin-left:0" data-zh="↑↓ 选择 · Enter 打开" data-en="↑↓ select · Enter open"></span>
+                <span class="hint" style="margin-left:auto">⌘F · ⇧⌘F</span>
               </div>
-              <div class="result">
-                <div class="r-meta"><span class="rtag" data-zh="助手" data-en="Assistant"></span><span class="rtag" data-zh="发布计划" data-en="Release plan"></span></div>
-                <div class="snippet"><span class="zh">我会把回滚步骤补进发布前<mark>检查</mark>清单。</span><span class="en">I will add the rollback step to the <mark>release checklist</mark>.</span></div>
-              </div>
-              <div class="result">
-                <div class="r-meta"><span class="rtag" data-zh="工具" data-en="Tool"></span><span class="rtag" data-zh="Pwsh" data-en="Pwsh"></span></div>
-                <div class="snippet"><span class="zh">上次发布前<mark>检查</mark>结论：可以继续。</span><span class="en">Last <mark>release checklist</mark> result: ready to continue.</span></div>
-              </div>
-              <div class="searching"><span class="spinner"></span><span data-zh="搜索中…" data-en="Searching…"></span></div>
-            </div>
-            <div class="find-foot">
-              <button class="more" data-zh="加载更早的消息再搜" data-en="Load earlier messages and search"></button>
-              <span class="hint">⌘F · ⇧⌘F</span>
             </div>
           </div>
         </div>
@@ -343,7 +397,7 @@
 <section class="view" data-view="settings">
   <div class="stage">
     <div class="topbar">
-      <div class="brand"><img src="../../icon.svg" alt=""><span><b>Search &amp; Switch</b><span class="badge">dsh-search-switch-dyb · 0.2.0</span></span></div>
+      <div class="brand"><img src="../../icon.svg" alt=""><span><b>Search &amp; Switch</b><span class="badge">dsh-search-switch-dyb · 0.2.1</span></span></div>
       <div class="top-note"><span class="zh">DSH 插件 · 设置与开关中心</span><span class="en">DSH plugin · settings &amp; switch hub</span></div>
     </div>
     <div class="layout">
@@ -379,7 +433,7 @@
                 <div><div class="st" data-zh="搜索和布局" data-en="Search &amp; Layout"></div><div class="sd" data-zh="四个内置功能可以单独开关；右上角「+」还能把别的插件已有的开关挂到这里。" data-en="Toggle the four built-in tweaks; the + button pins switches from other plugins here."></div></div>
                 <span class="add">+</span>
               </div>
-              <div class="set-row"><div><div class="rl" data-zh="搜索当前会话" data-en="Find in this conversation"></div><div class="rh" data-zh="⌘F 搜本会话，⇧⌘F 搜全部会话" data-en="⌘F for this chat, ⇧⌘F for all chats"></div></div><span class="toggle on"></span></div>
+              <div class="set-row"><div><div class="rl" data-zh="搜索当前会话" data-en="Find in this conversation"></div><div class="rh" data-zh="⌘F 整段搜本会话，⇧⌘F 搜全部会话" data-en="⌘F searches the whole chat, ⇧⌘F all chats"></div></div><span class="toggle on"></span></div>
               <div class="set-row"><div><div class="rl" data-zh="模糊匹配" data-en="Fuzzy matching"></div><div class="rh" data-zh="会话内搜索与 @ 候选都支持" data-en="For in-chat search and @ candidates"></div></div><span class="toggle on"></span></div>
               <div class="set-row"><div><div class="rl" data-zh="拖动调整输入框高度" data-en="Drag to resize the composer"></div><div class="rh" data-zh="三行–500px；双击横条折叠" data-en="3 lines–500px; double-click to collapse"></div></div><span class="toggle on"></span></div>
               <div class="set-row"><div><div class="rl" data-zh="确认按钮靠左" data-en="Decision buttons on the left"></div><div class="rh" data-zh="审批 / 提问 / 计划确认" data-en="Approvals, questions, plan review"></div></div><span class="toggle on"></span></div>
