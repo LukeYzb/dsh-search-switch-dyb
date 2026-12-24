@@ -39,10 +39,8 @@
 |---|---|---|
 | `main` | 发布分支，默认分支 | 0.2.1 |
 | `0.2.1` | win / mac 兼容开发分支 | 0.2.1 |
-| `0.2.0` | 上一版开发分支，不再更新 | 0.2.0 |
-| `0.1.0` | 旧开发分支，不再更新 | 0.2.0 |
 
-在 `0.2.1` 开发 / mac 验证 → 通过后合入 `main`。macOS 新设备与源码安装见 [NEW-DEVICE.md](./NEW-DEVICE.md)。
+在 `0.2.1` 开发 / mac 验证 → 通过后合入 `main`。旧的开发分支已删除，历史提交保留在 `main` 中。macOS 新设备与源码安装见 [NEW-DEVICE.md](./NEW-DEVICE.md)。
 
 ## 安装
 
@@ -111,10 +109,8 @@ Windows 上装测试依赖见 [PUBLISH.md](./PUBLISH.md) 第 1 节。改 `client
 |---|---|---|
 | `main` | Release branch, default | 0.2.1 |
 | `0.2.1` | Windows / macOS compatible development branch | 0.2.1 |
-| `0.2.0` | Previous development branch, no longer updated | 0.2.0 |
-| `0.1.0` | Old development branch, no longer updated | 0.2.0 |
 
-Develop on `0.2.1` / verify on the macOS device → merge into `main` once verified. For a new macOS device and source installs, see [NEW-DEVICE.md](./NEW-DEVICE.md).
+Develop on `0.2.1` / verify on the macOS device → merge into `main` once verified. Older development branches have been deleted; their history remains in `main`. For a new macOS device and source installs, see [NEW-DEVICE.md](./NEW-DEVICE.md).
 
 ### Install
 

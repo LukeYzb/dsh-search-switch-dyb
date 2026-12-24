@@ -4,7 +4,7 @@
 
 > 本手册默认 Windows / PowerShell。macOS 设备的接入、测试与发布等价命令见 [NEW-DEVICE.md](./NEW-DEVICE.md)，脚本用 `scripts/publish.sh`。
 
-**当前发布状态（2026-12-24 更新）**：**`dsh-search-switch-dyb@0.2.1` 已发布到 npm**（`registry.npmjs.org`，`latest`；`0.2.0`、`0.1.0` 保留）；公开 GitHub 仓库 `https://github.com/LukeYzb/dsh-search-switch-dyb`（`dsh-plugin` topic 已加）；`main` 与开发分支 `0.2.1` 同一提交，`0.2.0` / `0.1.0` 为旧分支；0.2.1 发布前通过 81 + 242 项测试与 `npm pack --dry-run`；macOS UI 已手动验收通过（0.2.0：2026-12-17，DSH Desktop 0.15.0 / 核心 0.2.3-alpha.3；0.2.1：2026-12-24 复验）。0.2.1 新增整段对话搜索（事件窗口：正文 / 推理 / 工具调用与参数 / 工具结果 / 注入上下文）、来源角色筛选、按轮分组、`Ctrl+F` / `Ctrl+Shift+F` 开关、全局结果键盘导航，并修复轮次编号、第 21 条起结果锚点、分组顺序与 DOM 回退工具调用筛选。0.2.0 的搜索范围 / 大小写 / 整词 / 正则 / 最近搜索与干净 profile 的 tarball 安装、`--dump-config`、宿主模块 import / 卸载验证记录保留。**收录与文案**：`awesome-dsh-plugin` 收录 PR #24227 已于 2026-12-18 合并（条目上线）；2026-12-22 宣传语改为「Switched to fit better / 为更合适做出调试」，市场条目更新 PR #25390（只改 `data/plugins/…yml` 描述）；README / GitHub About / package.json / locale 同步；npm 0.2.1 已发布并更新 package.json 描述；市场条目文案与截图仍为 0.2.0，未重拍。
+**当前发布状态（2026-12-24 更新）**：**`dsh-search-switch-dyb@0.2.1` 已发布到 npm**（`registry.npmjs.org`，`latest`；npm 上 `0.2.0`、`0.1.0` 版本保留）；公开 GitHub 仓库 `https://github.com/LukeYzb/dsh-search-switch-dyb`（`dsh-plugin` topic 已加）；`main` 与开发分支 `0.2.1` 同一提交，旧开发分支已删除；0.2.1 发布前通过 81 + 242 项测试与 `npm pack --dry-run`；macOS UI 已手动验收通过（0.2.0：2026-12-17，DSH Desktop 0.15.0 / 核心 0.2.3-alpha.3；0.2.1：2026-12-24 复验）。0.2.1 新增整段对话搜索（事件窗口：正文 / 推理 / 工具调用与参数 / 工具结果 / 注入上下文）、来源角色筛选、按轮分组、`Ctrl+F` / `Ctrl+Shift+F` 开关、全局结果键盘导航，并修复轮次编号、第 21 条起结果锚点、分组顺序与 DOM 回退工具调用筛选。0.2.0 的搜索范围 / 大小写 / 整词 / 正则 / 最近搜索与干净 profile 的 tarball 安装、`--dump-config`、宿主模块 import / 卸载验证记录保留。**收录与文案**：`awesome-dsh-plugin` 收录 PR #24227 已于 2026-12-18 合并（条目上线）；2026-12-22 宣传语改为「Switched to fit better / 为更合适做出调试」，市场条目更新 PR #25390（只改 `data/plugins/…yml` 描述）；README / GitHub About / package.json / locale 同步；npm 0.2.1 已发布并更新 package.json 描述；市场条目文案与截图仍为 0.2.0，未重拍。
 
 我一共核查了四件事（2026-11-20，Windows 本机）：
 
@@ -17,7 +17,7 @@
 
 ## 0. 代码仓库（已完成）
 
-仓库已建好：`https://github.com/LukeYzb/dsh-search-switch-dyb`（公开 GitHub 仓库；默认分支 `main` 是发布分支；`0.2.1` 是当前 win / mac 兼容代码分支，验证后合入 `main`；`0.2.0`、`0.1.0` 旧分支保留）。`package.json` 的 `homepage` / `repository` / `bugs` 已指向它，`LICENSE` 署名是 `yuzhibin`。旧 CodeHub 仓库（`dsh-conversation-toolkit-dyb`）只作内部备份。
+仓库已建好：`https://github.com/LukeYzb/dsh-search-switch-dyb`（公开 GitHub 仓库；默认分支 `main` 是发布分支；`0.2.1` 是当前 win / mac 兼容代码分支，验证后合入 `main`；旧开发分支已删除）。`package.json` 的 `homepage` / `repository` / `bugs` 已指向它，`LICENSE` 署名是 `yuzhibin`。旧 CodeHub 仓库（`dsh-conversation-toolkit-dyb`）只作内部备份。
 
 发布包一律从 `main` 分支打包；设备分支功能成熟后合入 `main`，合入即视为可发布。
 
