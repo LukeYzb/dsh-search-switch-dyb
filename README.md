@@ -37,7 +37,7 @@
 
 | 分支 | 用途 | 版本 |
 |---|---|---|
-| `main` | 发布分支，默认分支 | 0.2.0 |
+| `main` | 发布分支，默认分支 | 0.2.1 |
 | `0.2.1` | win / mac 兼容开发分支 | 0.2.1 |
 | `0.2.0` | 上一版开发分支，不再更新 | 0.2.0 |
 | `0.1.0` | 旧开发分支，不再更新 | 0.2.0 |
@@ -54,7 +54,7 @@ dsh plugin --profile web add dsh-search-switch-dyb --registry https://registry.n
 
 ## 验证
 
-`test/` 的 jsdom + React 18 测试 **81 + 242 项**全绿；macOS 手动验收通过（2026-12-17，DSH Desktop 0.15.0 / 核心 0.2.3-alpha.3）；npm tarball 安装 / 卸载在干净 profile 验证通过；Windows 侧由 Windows 设备验收。
+`test/` 的 jsdom + React 18 测试 **81 + 242 项**全绿；macOS 手动验收通过（0.2.0：2026-12-17，DSH Desktop 0.15.0 / 核心 0.2.3-alpha.3；0.2.1：2026-12-24 复验通过）；npm tarball 安装 / 卸载在干净 profile 验证通过；Windows 侧由 Windows 设备验收。
 
 ## 已知脆弱点
 
@@ -109,7 +109,7 @@ Windows 上装测试依赖见 [PUBLISH.md](./PUBLISH.md) 第 1 节。改 `client
 
 | Branch | Purpose | Version |
 |---|---|---|
-| `main` | Release branch, default | 0.2.0 |
+| `main` | Release branch, default | 0.2.1 |
 | `0.2.1` | Windows / macOS compatible development branch | 0.2.1 |
 | `0.2.0` | Previous development branch, no longer updated | 0.2.0 |
 | `0.1.0` | Old development branch, no longer updated | 0.2.0 |
@@ -126,7 +126,7 @@ Requires `dsh >= 0.2.2-rc.1 < 0.3.0` and the Web GUI; no build step, no network,
 
 ### Verification
 
-The `test/` suite (jsdom + React 18) passes **81 + 242 checks**; manual verification on macOS passed (2026-12-17, DSH Desktop 0.15.0 / core 0.2.3-alpha.3); npm tarball install / uninstall was verified in a clean profile; the Windows side is verified on a Windows device.
+The `test/` suite (jsdom + React 18) passes **81 + 242 checks**; manual verification on macOS passed (0.2.0: 2026-12-17, DSH Desktop 0.15.0 / core 0.2.3-alpha.3; 0.2.1: re-verified 2026-12-24); npm tarball install / uninstall was verified in a clean profile; the Windows side is verified on a Windows device.
 
 ### Known fragile points
 

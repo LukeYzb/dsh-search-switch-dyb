@@ -1,7 +1,7 @@
 {
   "name": "dsh-search-switch-dyb",
   "version": "0.2.1",
-  "description": "Switched to fit better: a switch-controlled search and layout UI for DeepSeek Harness, including switches from other plugins — find in this chat or every chat by title, content or both with case, whole-word and regex options plus recent searches, fuzzy @ candidates, a draggable composer height, and left-aligned decision buttons.",
+  "description": "Switched to fit better: a switch-controlled search and layout UI for DeepSeek Harness, including switches from other plugins — search this chat's loaded conversation (reasoning, tool calls/results, injected context, source-role filters, per-turn grouping) or every chat by title/content with case, whole-word, regex and recent searches; keyboard-navigable global results, Ctrl+F/Ctrl+Shift+F toggle, fuzzy @ candidates, a draggable composer height, and left-aligned decision buttons.",
   "type": "module",
   "license": "MIT",
   "author": "yuzhibin",

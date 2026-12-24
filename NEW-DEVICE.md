@@ -121,7 +121,7 @@ git push
 ```
 
 - 功能改动落在 `0.2.1`（win / mac 兼容分支），两边各自拉取验证，通过后合入 `main` 发布；文档改动直接落 `main`，再同步到当前开发分支；
-- 改完 `package.json` 版本要同步 `README.md` / `PUBLISH.md` 里的版本描述（当前开发分支 `0.2.1`，`main` 发布版本 `0.2.0`）；
+- 改完 `package.json` 版本要同步 `README.md` / `PUBLISH.md` 里的版本描述（当前开发分支与 `main` 发布版本均为 `0.2.1`）；
 - 发布用 `scripts/publish.sh`（macOS/Linux）或 `scripts/publish.ps1`（Windows），先跑 `--dry-run`。
 
 ## 8. 不要做
