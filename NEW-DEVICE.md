@@ -14,7 +14,7 @@
 | profile | `~/.dsh/profiles/web` |
 | 源码目录 | `~/Desktop/dsh-plugins/dsh-search-switch-dyb` |
 
-`main` 是发布分支（默认分支），当前发布 0.2.1；`0.2.2` 是当前 win / mac 兼容代码分支，两边都从这里拉取、开发和验证，通过后合入 `main`。`0.2.1` 保留为上一版开发分支；更早的开发分支（`0.2.0`、`0.1.0`、`snbc_win`、`mac` 等）均已删除，历史提交保留在 `main` 中。
+`main` 是发布分支（默认分支），当前发布 0.2.2；`0.2.2` 是当前 win / mac 兼容代码分支，已与 `main` 同一发布内容。`0.2.1` 保留为上一版开发分支；更早的开发分支（`0.2.0`、`0.1.0`、`snbc_win`、`mac` 等）均已删除，历史提交保留在 `main` 中。
 
 ## 1. 前置检查
 
@@ -121,7 +121,7 @@ git push
 ```
 
 - 功能改动落在 `0.2.2`（win / mac 兼容分支），两边各自拉取验证，通过后合入 `main` 发布；文档改动直接落 `main`，再同步到当前开发分支；
-- 改完 `package.json` 版本要同步 `README.md` / `PUBLISH.md` 里的版本描述（当前开发分支为 `0.2.2`，`main` 发布版本为 `0.2.1`）；
+- 改完 `package.json` 版本要同步 `README.md` / `PUBLISH.md` 里的版本描述（当前开发分支与 `main` 发布版本均为 `0.2.2`）；
 - 发布用 `scripts/publish.sh`（macOS/Linux）或 `scripts/publish.ps1`（Windows），先跑 `--dry-run`。
 
 ## 8. 不要做

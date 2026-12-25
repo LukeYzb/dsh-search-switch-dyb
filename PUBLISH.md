@@ -4,7 +4,7 @@
 
 > 本手册默认 Windows / PowerShell。macOS 设备的接入、测试与发布等价命令见 [NEW-DEVICE.md](./NEW-DEVICE.md)，脚本用 `scripts/publish.sh`。
 
-**当前发布状态（2026-12-25 更新）**：**`dsh-search-switch-dyb@0.2.1` 已发布到 npm**（`registry.npmjs.org`，`latest`；npm 上 `0.2.0`、`0.1.0` 版本保留）；公开 GitHub 仓库 `https://github.com/LukeYzb/dsh-search-switch-dyb`（`dsh-plugin` topic 已加）；`main` 与上一版开发分支 `0.2.1` 同一提交，当前开发分支 `0.2.2` 尚未发布（新增引用快速搜索；macOS 验收 2026-12-25 通过），更早的开发分支已删除；0.2.1 发布前通过 81 + 242 项测试与 `npm pack --dry-run`；macOS UI 已手动验收通过（0.2.0：2026-12-17，DSH Desktop 0.15.0 / 核心 0.2.3-alpha.3；0.2.1：2026-12-24 复验；0.2.2：2026-12-25 复验）。0.2.1 新增整段对话搜索（事件窗口：正文 / 推理 / 工具调用与参数 / 工具结果 / 注入上下文）、来源角色筛选、按轮分组、`Ctrl+F` / `Ctrl+Shift+F` 开关、全局结果键盘导航，并修复轮次编号、第 21 条起结果锚点、分组顺序与 DOM 回退工具调用筛选。0.2.0 的搜索范围 / 大小写 / 整词 / 正则 / 最近搜索与干净 profile 的 tarball 安装、`--dump-config`、宿主模块 import / 卸载验证记录保留。**收录与文案**：`awesome-dsh-plugin` 收录 PR #24227 已于 2026-12-18 合并（条目上线）；2026-12-22 宣传语改为「Switched to fit better / 为更合适做出调试」，市场条目更新 PR #25390（只改 `data/plugins/…yml` 描述）；README / GitHub About / package.json / locale 同步；npm 0.2.1 已发布并更新 package.json 描述；市场条目文案仍为 0.2.0（截图已在 `7bdfd17` 更新）。
+**当前发布状态（2026-12-25 更新）**：**`dsh-search-switch-dyb@0.2.2` 已发布到 npm**（`registry.npmjs.org`，`latest`；npm 上 `0.2.1`、`0.2.0`、`0.1.0` 版本保留）；公开 GitHub 仓库 `https://github.com/LukeYzb/dsh-search-switch-dyb`（`dsh-plugin` topic 已加）；`main` 与当前开发分支 `0.2.2` 同一提交，`0.2.1` 保留为上一版开发分支，更早的开发分支已删除；0.2.2 发布前通过 81 + 256 项测试与 `npm pack --dry-run`；手动验收通过（0.2.2：Windows 2026-12-25 含 Ctrl+点击引用、macOS 2026-12-25；0.2.1：macOS 2026-12-24；0.2.0：macOS 2026-12-17，DSH Desktop 0.15.0 / 核心 0.2.3-alpha.3）。0.2.2 新增输入框引用快速搜索（Ctrl/Cmd+点击引用文本，替换搜索框内容并搜索当前会话）；0.2.1 新增整段对话搜索（事件窗口：正文 / 推理 / 工具调用与参数 / 工具结果 / 注入上下文）、来源角色筛选、按轮分组、`Ctrl+F` / `Ctrl+Shift+F` 开关、全局结果键盘导航，并修复轮次编号、第 21 条起结果锚点、分组顺序与 DOM 回退工具调用筛选。0.2.0 的搜索范围 / 大小写 / 整词 / 正则 / 最近搜索与干净 profile 的 tarball 安装、`--dump-config`、宿主模块 import / 卸载验证记录保留。**收录与文案**：`awesome-dsh-plugin` 收录 PR #24227 已于 2026-12-18 合并（条目上线）；2026-12-22 宣传语/描述更新 PR #25390 已合并；2026-12-25 市场条目描述更新（加入引用快速搜索）已提 PR #26484；README / GitHub About / package.json / locale 同步；截图未改动（沿用 0.2.1 的 6 张）。
 
 我一共核查了四件事（2026-11-20，Windows 本机）：
 
@@ -17,7 +17,7 @@
 
 ## 0. 代码仓库（已完成）
 
-仓库已建好：`https://github.com/LukeYzb/dsh-search-switch-dyb`（公开 GitHub 仓库；默认分支 `main` 是发布分支，当前发布 0.2.1；`0.2.2` 是当前 win / mac 兼容代码分支，验证后合入 `main`；`0.2.1` 为上一版开发分支，更早的开发分支已删除）。`package.json` 的 `homepage` / `repository` / `bugs` 已指向它，`LICENSE` 署名是 `yuzhibin`。旧 CodeHub 仓库（`dsh-conversation-toolkit-dyb`）只作内部备份。
+仓库已建好：`https://github.com/LukeYzb/dsh-search-switch-dyb`（公开 GitHub 仓库；默认分支 `main` 是发布分支，当前发布 0.2.2；`0.2.2` 是当前 win / mac 兼容代码分支，已与 `main` 同一发布内容；`0.2.1` 为上一版开发分支，更早的开发分支已删除）。`package.json` 的 `homepage` / `repository` / `bugs` 已指向它，`LICENSE` 署名是 `yuzhibin`。旧 CodeHub 仓库（`dsh-conversation-toolkit-dyb`）只作内部备份。
 
 发布包一律从 `main` 分支打包；设备分支功能成熟后合入 `main`，合入即视为可发布。
 
@@ -97,7 +97,7 @@ scripts/publish.sh
 - 非 scoped 包默认就是 public，`--access public` 可以不加；
 - 发布不可撤销（24 小时内可 `npm unpublish` 一次，之后只能发新版本）。
 - 新版本刚发出时 registry 可能先只显示 `0.0.0-stage` 占位（`latest` 暂时指向它），约 1–2 分钟后才挂上真实版本；这期间再 `npm publish` 会返回 409，不要重复发。回查：`npm view dsh-search-switch-dyb versions dist-tags --registry https://registry.npmjs.org`；
-- 发布 24 小时内 `dsh plugin add` 必须写明确版本（如 `dsh-search-switch-dyb@0.2.1`），否则 pnpm 会跳过太新的版本。
+- 发布 24 小时内 `dsh plugin add` 必须写明确版本（如 `dsh-search-switch-dyb@0.2.2`），否则 pnpm 会跳过太新的版本。
 
 ## 3. 代码仓库（GitHub）
 
@@ -124,8 +124,8 @@ DSH 没有官方商店，「发现」有两条路：
    name: LukeYzb/dsh-search-switch-dyb
    category: ui
    description:
-     en: 'Switched to fit better: a switch-controlled search and layout UI for DeepSeek Harness, including switches from other plugins — find in this chat or every chat by title, content or both with case, whole-word and regex options plus recent searches, fuzzy @ candidates, a draggable composer height, and left-aligned decision buttons.'
-     zh: '为更合适做出调试：以开关控制搜索和布局的界面，包含其他插件已有的开关——当前会话 / 全部会话搜索（标题、内容或两者，区分大小写、整词、正则、最近搜索）、@ 候选模糊匹配、可拖动输入框高度、确认按钮靠左。'
+     en: 'Switched to fit better: a switch-controlled search and layout UI for DeepSeek Harness, including switches from other plugins — find in this chat or every chat (title/content, case, whole-word, regex, recent searches), Ctrl/Cmd+click a quoted passage to search it, fuzzy @ candidates, a draggable composer height, and left-aligned decision buttons.'
+     zh: '为更合适做出调试：以开关控制搜索和布局的界面，包含其他插件已有的开关——当前会话 / 全部会话搜索（标题、内容或两者，区分大小写、整词、正则、最近搜索）、输入框引用文本快速搜索（Ctrl/Cmd+点击）、@ 候选模糊匹配、可拖动输入框高度、确认按钮靠左。'
    icon: https://raw.githubusercontent.com/LukeYzb/dsh-search-switch-dyb/main/assets/icon-256.png
    ```
    CI 自动检查：文件名必须由 `url` 推出（`owner__repo.yml`）、`url` 必须是 github.com、`category` 合法、`description.en` 必填单行、仓库声明 `dsh.bundle`、**仓库创建满 1 天**。不要手改 README，不要写 `npm:` 字段（npm 映射自动采集）。一个 PR 最多 3 条。可选 `icon:`（GitHub 托管的 PNG/JPG/WebP，**不收 SVG**）。
@@ -149,7 +149,7 @@ macOS / Linux 同一条命令（shell 里直接跑即可）。
 
 ## 6. 版本与兼容
 
-- 版本策略：npm 最新已发 **`0.2.1`**（`0.2.0`、`0.1.0` 保留）；`main` 与 `0.2.1` 为当前发布内容；当前开发分支 `0.2.2` 尚未发布；之后只修 bug → 补丁号，加功能 → 次版本号。
+- 版本策略：npm 最新已发 **`0.2.2`**（`0.2.1`、`0.2.0`、`0.1.0` 保留）；`main` 与 `0.2.2` 为当前发布内容；之后只修 bug → 补丁号，加功能 → 次版本号。
 - `engines.dsh` 写的是 `>=0.2.2-rc.1 <0.3.0`：DSH 0.3 会有破坏性变更，到时候先在本机对着 0.3 跑一遍 `test/test-toolkit.js`、`test/test-full.js` 和真机，再放宽/收紧这个范围。
 - 依赖的宿主侧稳定面：`data-*` 属性、CSS 变量、四个 slot（`conversation.session.header.utilities` / `conversation.input.overlay` / `settings.section` / `settings.section.icon`）；操控开关中心另依赖 0.2.x 的 `configForms` 服务（读写其他插件的 Config）。宿主改 slot 名会直接让对应功能消失，但不会崩，属于可预期降级。
 
