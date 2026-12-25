@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "dsh-search-switch-dyb",
-    "description": "Switched to fit better: a switch-controlled search and layout UI for DeepSeek Harness, including switches from other plugins — find in this chat or every chat by title, content or both with case, whole-word and regex options plus recent searches, fuzzy @ candidates, a draggable composer height, and left-aligned decision buttons."
+    "description": "Switched to fit better: a switch-controlled search and layout UI for DeepSeek Harness, including switches from other plugins — find in this chat or every chat (title/content, case, whole-word, regex, recent searches), Ctrl/Cmd+click a quoted passage to search it, fuzzy @ candidates, a draggable composer height, and left-aligned decision buttons."
   }
 }
