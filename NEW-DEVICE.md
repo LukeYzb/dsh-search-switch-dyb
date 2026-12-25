@@ -10,11 +10,11 @@
 | 系统 | macOS 15.6.1，arm64（Apple Silicon） |
 | Node | 24.19.0 |
 | DSH | 0.2.2-rc.5 |
-| 代码分支 | `0.2.1`（win / mac 兼容分支） |
+| 代码分支 | `0.2.2`（win / mac 兼容分支） |
 | profile | `~/.dsh/profiles/web` |
 | 源码目录 | `~/Desktop/dsh-plugins/dsh-search-switch-dyb` |
 
-`main` 是发布分支（默认分支）；`0.2.1` 是当前 win / mac 兼容代码分支，两边都从这里拉取、开发和验证，通过后合入 `main`。旧的开发分支（`0.2.0`、`0.1.0`、`snbc_win`、`mac` 等）均已删除，历史提交保留在 `main` 中。
+`main` 是发布分支（默认分支），当前发布 0.2.1；`0.2.2` 是当前 win / mac 兼容代码分支，两边都从这里拉取、开发和验证，通过后合入 `main`。`0.2.1` 保留为上一版开发分支；更早的开发分支（`0.2.0`、`0.1.0`、`snbc_win`、`mac` 等）均已删除，历史提交保留在 `main` 中。
 
 ## 1. 前置检查
 
@@ -51,12 +51,12 @@ Host github.com
 ```bash
 mkdir -p ~/Desktop/dsh-plugins
 cd ~/Desktop/dsh-plugins
-# 普通安装 / 发布：main；开发 / 验证：0.2.1（win、mac 通用）
-git clone --branch 0.2.1 git@github.com:LukeYzb/dsh-search-switch-dyb.git
+# 普通安装 / 发布：main；开发 / 验证：0.2.2（win、mac 通用）
+git clone --branch 0.2.2 git@github.com:LukeYzb/dsh-search-switch-dyb.git
 cd dsh-search-switch-dyb
 ```
 
-普通安装 / 发布用 `--branch main`；开发和验证用 `--branch 0.2.1`（win、mac 兼容代码分支）。
+普通安装 / 发布用 `--branch main`；开发和验证用 `--branch 0.2.2`（win、mac 兼容代码分支）。
 
 **克隆后不要移动/改名目录**：profile 里保存的是该目录的绝对 `link:` 路径，移动后插件会加载失败。
 
@@ -87,7 +87,7 @@ dsh --profile web --dump-config | grep -i -A5 search-switch
 cd test
 env -u npm_config_allow_scripts npm install --no-audit --no-fund --registry https://registry.npmjs.org
 node test-toolkit.js   # 81 项
-node test-full.js     # 242 项
+node test-full.js     # 256 项
 ```
 
 两套都应以 `ALL CHECKS PASSED` 结束。
@@ -120,8 +120,8 @@ git commit -m "…"
 git push
 ```
 
-- 功能改动落在 `0.2.1`（win / mac 兼容分支），两边各自拉取验证，通过后合入 `main` 发布；文档改动直接落 `main`，再同步到当前开发分支；
-- 改完 `package.json` 版本要同步 `README.md` / `PUBLISH.md` 里的版本描述（当前开发分支与 `main` 发布版本均为 `0.2.1`）；
+- 功能改动落在 `0.2.2`（win / mac 兼容分支），两边各自拉取验证，通过后合入 `main` 发布；文档改动直接落 `main`，再同步到当前开发分支；
+- 改完 `package.json` 版本要同步 `README.md` / `PUBLISH.md` 里的版本描述（当前开发分支为 `0.2.2`，`main` 发布版本为 `0.2.1`）；
 - 发布用 `scripts/publish.sh`（macOS/Linux）或 `scripts/publish.ps1`（Windows），先跑 `--dry-run`。
 
 ## 8. 不要做

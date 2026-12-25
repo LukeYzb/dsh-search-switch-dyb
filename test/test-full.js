@@ -1911,6 +1911,158 @@ async function runDomSuite() {
 	lazyRow.remove();
 	await tick(80);
 
+	console.log("# Z. Ctrl/Cmd+点击引用文本搜索");
+	const findFlagsKey = "dsh.conversation-toolkit:find-flags";
+	const savedFindFlags = window.localStorage.getItem(findFlagsKey);
+	window.localStorage.setItem(
+		findFlagsKey,
+		JSON.stringify({ caseSensitive: false, wholeWord: true, regex: true }),
+	);
+	const quoteHost = document.createElement("span");
+	quoteHost.setAttribute("data-composer-quote", "");
+	quoteHost.setAttribute("contenteditable", "false");
+	const quotePreview = document.createElement("span");
+	quotePreview.setAttribute("data-quote-preview", "");
+	const quoteRemove = document.createElement("button");
+	quoteRemove.type = "button";
+	quoteRemove.textContent = "移除";
+	const quoteText = document.createElement("span");
+	quoteText.setAttribute("data-quote-preview-text", "");
+	quoteText.textContent = "输入框高度";
+	quotePreview.appendChild(quoteRemove);
+	quotePreview.appendChild(quoteText);
+	quoteHost.appendChild(quotePreview);
+	document.querySelector("[data-composer-seat]").appendChild(quoteHost);
+
+	quoteText.dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true }));
+	await tick(80);
+	check("quote: plain click does not open search", document.querySelector("body > .ctk-panel") === null);
+
+	const quoteCtrlClick = new window.MouseEvent("click", {
+		bubbles: true,
+		cancelable: true,
+		ctrlKey: true,
+	});
+	quoteText.dispatchEvent(quoteCtrlClick);
+	await tick(80);
+	findPanel = document.querySelector("body > .ctk-panel");
+	findInput = findPanel === null ? null : findPanel.querySelector(".ctk-input");
+	check("quote: ctrl+click opens search", findPanel !== null);
+	check(
+		"quote: input is replaced with the quoted text",
+		findInput !== null && findInput.value === "输入框高度",
+		findInput === null ? "no panel" : findInput.value,
+	);
+	check(
+		"quote: ctrl+click event is consumed",
+		quoteCtrlClick.defaultPrevented === true,
+		String(quoteCtrlClick.defaultPrevented),
+	);
+	check(
+		"quote: current-session mode",
+		findPanel !== null && findPanel.querySelector(".ctk-mode").textContent === "当前会话",
+		findPanel === null ? "no panel" : findPanel.querySelector(".ctk-mode").textContent,
+	);
+	check(
+		"quote: scope falls back to content",
+		findPanel !== null &&
+			findPanel.querySelector(".ctk-seg[data-active='true']")?.textContent === "会话内容",
+		findPanel === null
+			? "no panel"
+			: findPanel.querySelector(".ctk-seg[data-active='true']")?.textContent,
+	);
+	check(
+		"quote: role filter falls back to all",
+		findPanel !== null &&
+			findPanel.querySelector(".ctk-role[data-active='true']")?.textContent === "全部",
+		findPanel === null
+			? "no panel"
+			: findPanel.querySelector(".ctk-role[data-active='true']")?.textContent,
+	);
+	check(
+		"quote: regex and whole-word flags are cleared",
+		findPanel !== null &&
+			flagButton(findPanel, "正则表达式")?.getAttribute("aria-pressed") === "false" &&
+			flagButton(findPanel, "整词匹配")?.getAttribute("aria-pressed") === "false",
+		findPanel === null ? "no panel" : "flags still active",
+	);
+	await tick(420);
+	check(
+		"quote: search runs with the quoted text",
+		findPanel !== null && findPanel.querySelectorAll(".ctk-row").length > 0,
+		findPanel === null ? "no panel" : "rows=" + findPanel.querySelectorAll(".ctk-row").length,
+	);
+	check(
+		"quote: input is focused and selected",
+		findInput !== null &&
+			document.activeElement === findInput &&
+			findInput.selectionStart === 0 &&
+			findInput.selectionEnd === findInput.value.length,
+		findInput === null ? "no panel" : "focus=" + (document.activeElement === findInput),
+	);
+	await closeFind(findPanel);
+
+	findPanel = await openFind(false);
+	findInput = findPanel.querySelector(".ctk-input");
+	setInputValue(findInput, "发布记录");
+	await tick(80);
+	quoteText.dispatchEvent(
+		new window.MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: true }),
+	);
+	await tick(120);
+	check(
+		"quote: open session panel replaces its query in place",
+		document.querySelector("body > .ctk-panel") === findPanel &&
+			findPanel.querySelector(".ctk-input").value === "输入框高度",
+		findPanel.querySelector(".ctk-input").value,
+	);
+	await closeFind(findPanel);
+
+	findPanel = await openFind(true);
+	findInput = findPanel.querySelector(".ctk-input");
+	setInputValue(findInput, "发布记录");
+	await tick(80);
+	quoteText.dispatchEvent(
+		new window.MouseEvent("click", { bubbles: true, cancelable: true, metaKey: true }),
+	);
+	await tick(120);
+	check(
+		"quote: cmd+click switches global back to the session",
+		document.querySelector("body > .ctk-panel") === findPanel &&
+			findPanel.querySelector(".ctk-mode").textContent === "当前会话" &&
+			findPanel.querySelector(".ctk-input").value === "输入框高度",
+		findPanel.querySelector(".ctk-mode").textContent +
+			" / " +
+			findPanel.querySelector(".ctk-input").value,
+	);
+	await closeFind(findPanel);
+
+	quoteRemove.dispatchEvent(
+		new window.MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: true }),
+	);
+	await tick(80);
+	check("quote: ctrl+click on remove button does not open search", document.querySelector("body > .ctk-panel") === null);
+
+	const summaryQuote = document.createElement("span");
+	summaryQuote.setAttribute("data-composer-quote", "");
+	const summaryPreview = document.createElement("span");
+	summaryPreview.setAttribute("data-quote-preview", "");
+	const summaryText = document.createElement("span");
+	summaryText.setAttribute("data-quote-preview-text", "");
+	summaryText.innerHTML = "<span>摘要</span><span>正文</span>";
+	summaryPreview.appendChild(summaryText);
+	summaryQuote.appendChild(summaryPreview);
+	document.querySelector("[data-composer-seat]").appendChild(summaryQuote);
+	summaryText.dispatchEvent(
+		new window.MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: true }),
+	);
+	await tick(80);
+	check("quote: summary-only quote is ignored", document.querySelector("body > .ctk-panel") === null);
+	quoteHost.remove();
+	summaryQuote.remove();
+	if (savedFindFlags === null) window.localStorage.removeItem(findFlagsKey);
+	else window.localStorage.setItem(findFlagsKey, savedFindFlags);
+
 	headerRoot.unmount();
 	gripRoot.unmount();
 	settingsRoot.unmount();

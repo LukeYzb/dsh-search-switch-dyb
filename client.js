@@ -2071,12 +2071,37 @@ window.__ModuleLoader__.load({
 				};
 			}, []);
 
-			// 面板再次被唤起（Ctrl+F / Ctrl+Shift+F / 从全局结果跳转）时，按请求切换模式与查询
+			// 面板再次被唤起（Ctrl+F / Ctrl+Shift+F / 从全局结果跳转 / 引用点击）时，按请求切换模式与查询
 			React.useEffect(() => {
 				if (requestSeq === 0 || props.request === undefined) return;
 				const next = props.request;
+				const quoteSearch = next.intent === "quote";
 				setMode(next.mode === "global" ? "global" : "session");
+				if (quoteSearch) {
+					// 引用点击先保证结果不会被之前的范围 / 角色 / 正则挡住
+					setScope("content");
+					setRoleFilter("all");
+					setFlags((previous) =>
+						previous.regex === true || previous.wholeWord === true
+							? { ...previous, regex: false, wholeWord: false }
+							: previous,
+					);
+				}
 				if (typeof next.query === "string" && next.query !== "") setQuery(next.query);
+				if (quoteSearch) {
+					const focus = () => {
+						const element = inputRef.current;
+						if (element !== null) {
+							element.focus({ preventScroll: true });
+							element.select();
+						}
+					};
+					if (typeof window.requestAnimationFrame === "function") {
+						window.requestAnimationFrame(focus);
+					} else {
+						window.setTimeout(focus, 0);
+					}
+				}
 			}, [requestSeq]);
 
 			React.useEffect(() => {
@@ -2903,14 +2928,16 @@ window.__ModuleLoader__.load({
 			const sessionId = props.sessionId;
 			openRef.current = open;
 
-			const openWith = React.useCallback((mode, query) => {
+			const openWith = React.useCallback((mode, query, intent) => {
 				const nextMode = mode === "global" ? "global" : "session";
 				requestSeqRef.current += 1;
-				setRequest({
+				const nextRequest = {
 					seq: requestSeqRef.current,
 					mode: nextMode,
 					query: typeof query === "string" ? query : "",
-				});
+				};
+				if (intent === "quote") nextRequest.intent = "quote";
+				setRequest(nextRequest);
 				currentFindMode = nextMode;
 				setOpen(true);
 			}, []);
@@ -2942,8 +2969,11 @@ window.__ModuleLoader__.load({
 						detail !== null && typeof detail === "object" && detail.mode === "global"
 							? "global"
 							: "session";
+					const quoteIntent =
+						detail !== null && typeof detail === "object" && detail.intent === "quote";
+					if (quoteIntent) detail.handled = true;
 					// 已打开时：再按同一个快捷键关闭；换另一个快捷键保留查询与范围，只切模式
-					if (openRef.current) {
+					if (openRef.current && !quoteIntent) {
 						if (currentFindMode === wanted) {
 							rememberRecentQuery(currentFindQuery);
 							setOpen(false);
@@ -2952,7 +2982,11 @@ window.__ModuleLoader__.load({
 						openWith(wanted, "");
 						return;
 					}
-					openWith(wanted, detail !== null && typeof detail === "object" ? detail.query : "");
+					openWith(
+						wanted,
+						detail !== null && typeof detail === "object" ? detail.query : "",
+						quoteIntent ? "quote" : undefined,
+					);
 				};
 				window.addEventListener(FIND_EVENT_OPEN, onOpen);
 				return () => {
@@ -3899,6 +3933,37 @@ window.__ModuleLoader__.load({
 				window.addEventListener("keydown", onKeyDown, true);
 				return () => window.removeEventListener("keydown", onKeyDown, true);
 			}, "search-switch: Ctrl+F");
+
+			// 输入框里的引用文本：Ctrl（Windows/Linux）/ Cmd（macOS）+点击，把引用文本作为当前会话搜索词
+			ctx.effect(() => {
+				const onClick = (event) => {
+					if (event === null || event === undefined) return;
+					if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
+					if (event.button !== undefined && event.button !== 0) return;
+					if (!getSettings().search) return;
+					const target = event.target;
+					if (target === null || target === undefined || typeof target.closest !== "function") return;
+					const quote = target.closest("[data-composer-quote]");
+					if (quote === null) return;
+					// 引用块右上角的移除按钮不触发搜索
+					if (target.closest("button") !== null) return;
+					const source = quote.querySelector("[data-quote-preview-text]");
+					if (source === null) return;
+					// summary 引用（如 forge/review 引用）的 DOM 只含摘要，没有原文，不自动拿来搜
+					if (source.children.length > 0) return;
+					const query = String(source.textContent === null ? "" : source.textContent)
+						.replace(/\s+/gu, " ")
+						.trim();
+					if (query === "") return;
+					const detail = { mode: "session", query, intent: "quote", handled: false };
+					window.dispatchEvent(new CustomEvent(FIND_EVENT_OPEN, { detail }));
+					if (detail.handled !== true) return;
+					event.preventDefault();
+					event.stopPropagation();
+				};
+				window.addEventListener("click", onClick, true);
+				return () => window.removeEventListener("click", onClick, true);
+			}, "search-switch: quote click search");
 
 			// 全局搜索：宿主会话搜索服务 + 会话列表（标题）+ 打开会话
 			ctx.inject(["sessions"], (scope) => {

@@ -24,6 +24,7 @@
 
 - 范围：会话目录 / 会话内容 / 会话全部；选项：`Aa` 区分大小写、`W` 整词（中文不受影响）、`.*` 正则；自动记录最近 8 条搜索。
 - 当前会话：优先搜已加载的整段事件窗口（正文、推理、工具调用与参数、工具结果、注入上下文），按轮分组，可按来源角色筛选；事件窗口不可用时退回扫已加载的 DOM。结果按轮次排序，同轮内精确命中在前、模糊匹配（设置开关）的近似命中在后。折叠内容自动展开，0 结果自动往更早历史翻 3 页。
+- 引用快速搜索：Windows / Linux 上 `Ctrl+点击`、macOS 上 `⌘+点击` 输入框里的引用文本，会把引用文本替换进搜索框并搜索当前会话；会临时切回会话内容、全部角色，并关闭正则 / 整词匹配。
 - 全局：走宿主 `ctx.sessions.search` 索引，需要 profile 里 `session-query-sqlite` 的 `openAt: first-search`；未开启时提示并退回按会话标题 / 路径匹配。宿主索引是字面量查询，大小写 / 整词 / 正则只作用于会话目录和当前会话。结果支持 `↑` / `↓` 选中、`Enter` 打开，计数显示 `n/m`。
 - 高亮用 CSS Custom Highlight API，不插 React DOM；防抖 / 翻页 / 全局请求期间结果末尾显示「搜索中…」；面板下沿可拖，双击横条折叠 / 还原，`Esc` 复位。
 
@@ -38,9 +39,10 @@
 | 分支 | 用途 | 版本 |
 |---|---|---|
 | `main` | 发布分支，默认分支 | 0.2.1 |
-| `0.2.1` | win / mac 兼容开发分支 | 0.2.1 |
+| `0.2.2` | win / mac 兼容开发分支 | 0.2.2 |
+| `0.2.1` | 上一版开发分支 | 0.2.1 |
 
-在 `0.2.1` 开发 / mac 验证 → 通过后合入 `main`。旧的开发分支已删除，历史提交保留在 `main` 中。macOS 新设备与源码安装见 [NEW-DEVICE.md](./NEW-DEVICE.md)。
+在 `0.2.2` 开发 / mac 验证 → 通过后合入 `main`。`0.2.1` 保留为上一版开发分支，更早的开发分支已删除，历史提交保留在 `main` 中。macOS 新设备与源码安装见 [NEW-DEVICE.md](./NEW-DEVICE.md)。
 
 ## 安装
 
@@ -52,7 +54,7 @@ dsh plugin --profile web add dsh-search-switch-dyb --registry https://registry.n
 
 ## 验证
 
-`test/` 的 jsdom + React 18 测试 **81 + 242 项**全绿；0.2.1 发布前通过 `npm pack --dry-run` 自检；macOS 手动验收通过（0.2.0：2026-12-17，DSH Desktop 0.15.0 / 核心 0.2.3-alpha.3；0.2.1：2026-12-24 复验通过）；npm tarball 安装 / 卸载在干净 profile 验证通过（0.2.0）；Windows 侧由 Windows 设备验收。
+`test/` 的 jsdom + React 18 测试 **81 + 256 项**全绿（0.2.2 开发分支）；0.2.1 发布前通过 81 + 242 项测试与 `npm pack --dry-run` 自检；macOS 手动验收通过（0.2.0：2026-12-17，DSH Desktop 0.15.0 / 核心 0.2.3-alpha.3；0.2.1：2026-12-24 复验通过）；npm tarball 安装 / 卸载在干净 profile 验证通过（0.2.0）；Windows 侧由 Windows 设备验收；0.2.2 的 macOS 验收待进行。
 
 ## 已知脆弱点
 
@@ -94,6 +96,7 @@ Windows 上装测试依赖见 [PUBLISH.md](./PUBLISH.md) 第 1 节。改 `client
 
 - Scope: Chat titles / Chat content / All; options: `Aa` case sensitive, `W` whole word (Chinese is unaffected), `.*` regex; the last 8 searches are recorded automatically.
 - This chat: prefers the loaded event window for the whole conversation (text, reasoning, tool calls and arguments, tool results, injected context), grouped by turn and filterable by source role; falls back to scanning the loaded DOM when no event window is available. Results are ordered by turn, with exact hits before fuzzy near hits (a setting, gaps of at most 5 characters) inside each turn. Collapsed content is auto-expanded, and 3 older pages are paged automatically when there are no hits.
+- Quote quick search: `Ctrl+click` on Windows/Linux or `⌘+click` on macOS a quoted passage in the composer to replace the search query with that passage and search this chat; it temporarily switches to chat content, all source roles, and turns regex / whole-word matching off.
 - All chats: uses the host's `ctx.sessions.search` index; the profile needs `session-query-sqlite` with `openAt: first-search`, otherwise the panel says so and falls back to title / path matching. The host index is a literal query, so case / whole word / regex apply only to chat titles and this chat. Results support `↑` / `↓` selection and `Enter` to open, with an `n/m` counter.
 - Highlights use the CSS Custom Highlight API (no DOM nodes inserted into React's tree); an animated "Searching…" row sits at the end of the results during debounce / paging / the global request; drag the panel's bottom edge, double-click the bar to collapse / restore, `Esc` resets.
 
@@ -108,9 +111,10 @@ Windows 上装测试依赖见 [PUBLISH.md](./PUBLISH.md) 第 1 节。改 `client
 | Branch | Purpose | Version |
 |---|---|---|
 | `main` | Release branch, default | 0.2.1 |
-| `0.2.1` | Windows / macOS compatible development branch | 0.2.1 |
+| `0.2.2` | Windows / macOS compatible development branch | 0.2.2 |
+| `0.2.1` | Previous development branch | 0.2.1 |
 
-Develop on `0.2.1` / verify on the macOS device → merge into `main` once verified. Older development branches have been deleted; their history remains in `main`. For a new macOS device and source installs, see [NEW-DEVICE.md](./NEW-DEVICE.md).
+Develop on `0.2.2` / verify on the macOS device → merge into `main` once verified. `0.2.1` remains as the previous development branch; older branches have been deleted and their history remains in `main`. For a new macOS device and source installs, see [NEW-DEVICE.md](./NEW-DEVICE.md).
 
 ### Install
 
@@ -122,7 +126,7 @@ Requires `dsh >= 0.2.2-rc.1 < 0.3.0` and the Web GUI; no build step, no network,
 
 ### Verification
 
-The `test/` suite (jsdom + React 18) passes **81 + 242 checks**; 0.2.1 passed the `npm pack --dry-run` self-check before release; manual verification on macOS passed (0.2.0: 2026-12-17, DSH Desktop 0.15.0 / core 0.2.3-alpha.3; 0.2.1: re-verified 2026-12-24); npm tarball install / uninstall was verified in a clean profile (0.2.0); the Windows side is verified on a Windows device.
+The `test/` suite (jsdom + React 18) passes **81 + 256 checks** (0.2.2 development branch); 0.2.1 passed 81 + 242 checks and the `npm pack --dry-run` self-check before release; manual verification on macOS passed (0.2.0: 2026-12-17, DSH Desktop 0.15.0 / core 0.2.3-alpha.3; 0.2.1: re-verified 2026-12-24); npm tarball install / uninstall was verified in a clean profile (0.2.0); the Windows side is verified on a Windows device; 0.2.2 still awaits macOS verification.
 
 ### Known fragile points
 
