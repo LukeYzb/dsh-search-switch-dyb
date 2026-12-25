@@ -1911,6 +1911,141 @@ async function runDomSuite() {
 	lazyRow.remove();
 	await tick(80);
 
+	console.log("# Y2. 新宿主 DOM：事件命中重新锚定");
+
+	const anchorRows = document.createElement("div");
+	anchorRows.innerHTML = `
+		<div data-chat-flow-key="anchor-assistant" data-chat-flow-kind="assistant-step" data-chat-group-part="response" data-chat-turn="42">
+			<div><p>新宿主锚点词 正文</p></div>
+		</div>
+		<div data-chat-flow-key="anchor-reasoning" data-chat-flow-kind="assistant-step" data-chat-group-part="reasoning" data-chat-turn="42" data-turn-process-member="true" hidden="until-found">
+			<div role="button" tabindex="0" data-disclosure-row="true" data-disclosure-header="true">
+				<div><span>新宿主锚点词 推理</span></div>
+			</div>
+		</div>
+		<div data-chat-flow-key="anchor-tool" data-chat-flow-kind="tool-call" data-chat-turn="42" data-turn-process-member="true">
+			<div data-chat-call-id="anchor-call">
+				<div role="button" tabindex="0" data-disclosure-row="true" data-disclosure-header="true">
+					<span>新宿主锚点词 工具调用</span>
+				</div>
+				<div><span>新宿主锚点词 工具结果</span></div>
+			</div>
+		</div>
+		<div data-chat-flow-key="anchor-context" data-chat-flow-kind="context" data-chat-turn="42" data-turn-process-member="true">
+			<div role="button" tabindex="0" data-disclosure-row="true" data-disclosure-header="true">
+				<span>新宿主锚点词 上下文</span>
+			</div>
+		</div>
+	`;
+	document.querySelector("[data-chat-flow]").appendChild(anchorRows);
+	let anchorFoldRevealed = 0;
+	anchorRows
+		.querySelector('[data-chat-flow-key="anchor-reasoning"]')
+		.addEventListener("beforematch", () => {
+			anchorFoldRevealed += 1;
+		});
+	eventEntries = [
+		{
+			type: "event",
+			event: {
+				type: "assistant/message",
+				seq: 1,
+				time: 1,
+				data: {
+					turn: 42,
+					step: 0,
+					message: {
+						id: "anchor-assistant",
+						role: "assistant",
+						source: { kind: "model", provider: "p", model: "m" },
+						content: [
+							{ type: "text", text: "新宿主锚点词 正文" },
+							{ type: "reasoning", text: "新宿主锚点词 推理" },
+						],
+					},
+					stream: [],
+				},
+			},
+		},
+		{
+			type: "event",
+			event: {
+				type: "tool/call",
+				seq: 2,
+				time: 2,
+				data: {
+					turn: 42,
+					step: 0,
+					callId: "anchor-call",
+					name: "Pwsh",
+					arguments: '{"cmd":"新宿主锚点词 工具调用"}',
+				},
+			},
+		},
+		{
+			type: "event",
+			event: {
+				type: "tool/result",
+				seq: 3,
+				time: 3,
+				data: {
+					turn: 42,
+					step: 0,
+					message: {
+						id: "anchor-result",
+						role: "tool",
+						source: { kind: "tool", callId: "anchor-call" },
+						toolCallId: "anchor-call",
+						content: [{ type: "text", text: "新宿主锚点词 工具结果" }],
+					},
+					error: null,
+				},
+			},
+		},
+		{
+			type: "event",
+			event: {
+				type: "developer/message",
+				seq: 4,
+				time: 4,
+				data: {
+					turn: 42,
+					message: {
+						role: "developer",
+						content: [{ type: "text", text: "新宿主锚点词 上下文" }],
+					},
+				},
+			},
+		},
+	];
+	findPanel = await openFind(false);
+	findInput = findPanel.querySelector(".ctk-input");
+	setInputValue(findInput, "新宿主锚点词");
+	await tick(520);
+	const anchorMatchRows = [...findPanel.querySelectorAll(".ctk-row")];
+	check(
+		"new DOM: all event roles are searchable",
+		anchorMatchRows.length === 5,
+		"rows=" + anchorMatchRows.length,
+	);
+	for (const term of ["正文", "推理", "工具调用", "工具结果", "上下文"]) {
+		const targetRow = anchorMatchRows.find((row) => row.textContent.includes(term));
+		targetRow.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+		await tick(80);
+		const currentHighlight = highlights.get("dsh-search-switch-dyb-current");
+		check(
+			"new DOM: " + term + " result anchors",
+			currentHighlight !== undefined && currentHighlight.ranges.length > 0,
+			currentHighlight && currentHighlight.ranges.length,
+		);
+	}
+	check("new DOM: reasoning disclosure is revealed", anchorFoldRevealed === 1, "revealed=" + anchorFoldRevealed);
+	await closeFind(findPanel);
+	eventEntries = null;
+	for (const listener of [...eventListeners]) listener();
+	anchorRows.remove();
+	await tick(80);
+
 	console.log("# Z. Ctrl/Cmd+点击引用文本搜索");
 	const findFlagsKey = "dsh.conversation-toolkit:find-flags";
 	const savedFindFlags = window.localStorage.getItem(findFlagsKey);

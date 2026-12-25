@@ -39,10 +39,10 @@
 | 分支 | 用途 | 版本 |
 |---|---|---|
 | `main` | 发布分支，默认分支 | 0.2.2 |
-| `0.2.2` | win / mac 兼容开发分支 | 0.2.2 |
-| `0.2.1` | 上一版开发分支 | 0.2.1 |
+| `0.2.3` | win / mac 兼容开发分支 | 0.2.3 |
+| `0.2.2` | 上一版开发分支（已发布） | 0.2.2 |
 
-在 `0.2.2` 开发 / Windows、macOS 验证 → 通过后合入 `main`。`0.2.1` 保留为上一版开发分支，更早的开发分支已删除，历史提交保留在 `main` 中。macOS 新设备与源码安装见 [NEW-DEVICE.md](./NEW-DEVICE.md)。
+在 `0.2.3` 开发 / Windows、macOS 验证 → 通过后合入 `main`。`0.2.2` 保留为上一版开发分支（已发布），更早的开发分支历史提交保留在 `main` 中。macOS 新设备与源码安装见 [NEW-DEVICE.md](./NEW-DEVICE.md)。
 
 ## 安装
 
@@ -54,7 +54,7 @@ dsh plugin --profile web add dsh-search-switch-dyb --registry https://registry.n
 
 ## 验证
 
-`test/` 的 jsdom + React 18 测试 **81 + 256 项**全绿（0.2.2 开发分支）；0.2.1 发布前通过 81 + 242 项测试与 `npm pack --dry-run` 自检；macOS 手动验收通过（0.2.0：2026-12-17，DSH Desktop 0.15.0 / 核心 0.2.3-alpha.3；0.2.1：2026-12-24 复验通过；0.2.2：2026-12-25 复验通过）；npm tarball 安装 / 卸载在干净 profile 验证通过（0.2.0）；Windows 侧由 Windows 设备验收（0.2.2：2026-12-25 复验通过，含 Ctrl+点击引用）。
+`test/` 的 jsdom + React 18 测试 **81 + 263 项**全绿（0.2.3 开发分支）；0.2.2 发布前通过 81 + 256 项测试与 `npm pack --dry-run` 自检；0.2.1 发布前通过 81 + 242 项测试与 `npm pack --dry-run` 自检；macOS 手动验收通过（0.2.0：2026-12-17，DSH Desktop 0.15.0 / 核心 0.2.3-alpha.3；0.2.1：2026-12-24 复验通过；0.2.2：2026-12-25 复验通过）；npm tarball 安装 / 卸载在干净 profile 验证通过（0.2.0）；Windows 侧由 Windows 设备验收（0.2.2：2026-12-25 复验通过，含 Ctrl+点击引用）；0.2.3：2026-12-26 修复搜索结果锚点后在 DSH Desktop 0.15.1 / 核心 0.2.3-alpha.4 上 live 验证通过。
 
 ## 已知脆弱点
 
@@ -111,10 +111,10 @@ Windows 上装测试依赖见 [PUBLISH.md](./PUBLISH.md) 第 1 节。改 `client
 | Branch | Purpose | Version |
 |---|---|---|
 | `main` | Release branch, default | 0.2.2 |
-| `0.2.2` | Windows / macOS compatible development branch | 0.2.2 |
-| `0.2.1` | Previous development branch | 0.2.1 |
+| `0.2.3` | Windows / macOS compatible development branch | 0.2.3 |
+| `0.2.2` | Previous development branch (released) | 0.2.2 |
 
-Develop on `0.2.2` / verify on Windows and macOS → merge into `main` once verified. `0.2.1` remains as the previous development branch; older branches have been deleted and their history remains in `main`. For a new macOS device and source installs, see [NEW-DEVICE.md](./NEW-DEVICE.md).
+Develop on `0.2.3` / verify on Windows and macOS → merge into `main` once verified. `0.2.2` remains as the previous development branch (released); older branches' history remains in `main`. For a new macOS device and source installs, see [NEW-DEVICE.md](./NEW-DEVICE.md).
 
 ### Install
 
@@ -126,7 +126,7 @@ Requires `dsh >= 0.2.2-rc.1 < 0.3.0` and the Web GUI; no build step, no network,
 
 ### Verification
 
-The `test/` suite (jsdom + React 18) passes **81 + 256 checks** (0.2.2 development branch); 0.2.1 passed 81 + 242 checks and the `npm pack --dry-run` self-check before release; manual verification on macOS passed (0.2.0: 2026-12-17, DSH Desktop 0.15.0 / core 0.2.3-alpha.3; 0.2.1: re-verified 2026-12-24; 0.2.2: re-verified 2026-12-25); npm tarball install / uninstall was verified in a clean profile (0.2.0); the Windows side is verified on a Windows device (0.2.2: re-verified 2026-12-25, including Ctrl+click quote search).
+The `test/` suite (jsdom + React 18) passes **81 + 263 checks** (0.2.3 development branch); 0.2.2 passed 81 + 256 checks and the `npm pack --dry-run` self-check before release; 0.2.1 passed 81 + 242 checks; manual verification on macOS passed (0.2.0: 2026-12-17, DSH Desktop 0.15.0 / core 0.2.3-alpha.3; 0.2.1: re-verified 2026-12-24; 0.2.2: re-verified 2026-12-25); npm tarball install / uninstall was verified in a clean profile (0.2.0); the Windows side is verified on a Windows device (0.2.2: re-verified 2026-12-25, including Ctrl+click quote search); 0.2.3: live-verified on 2026-12-26 against DSH Desktop 0.15.1 / core 0.2.3-alpha.4 after the search-anchor fix.
 
 ### Known fragile points
 

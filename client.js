@@ -118,6 +118,21 @@ window.__ModuleLoader__.load({
 			'[hidden]:not([hidden="until-found"])',
 		].join(",");
 
+		/**
+		 * 宿主把折叠的推理 / 上下文 / 工具标题放在带 `data-disclosure-row` 的
+		 * `role="button"` 行里。这些是对话内容而不是控件噪声，扫描与锚点查找要放行它们。
+		 */
+		function skippedTextNode(node) {
+			const parent = node.parentElement;
+			if (parent === null) return true;
+			const skipped = parent.closest(SKIP_SELECTOR);
+			if (skipped === null) return false;
+			return !(
+				skipped.hasAttribute("data-disclosure-row") &&
+				skipped.closest("[data-chat-flow-key]") !== null
+			);
+		}
+
 		// ============================================================
 		// 设置存储：一个快照对象，三个布尔开关
 		// ============================================================
@@ -1035,11 +1050,16 @@ window.__ModuleLoader__.load({
 			const reasoning =
 				element !== null &&
 				element.closest('[data-chat-group-part="reasoning"], [data-turn-process-inline]') !== null;
+			const flowKind = row === null ? "" : row.dataset.chatFlowKind || "";
 			let kind = "other";
 			if (bubble !== null) kind = "user";
-			else if (toolCard !== null) kind = "tool";
-			else if (reasoning) kind = "reasoning";
-			else if (row !== null && row.dataset.chatFlowKind === "message") kind = "assistant";
+			else if (toolCard !== null || flowKind === "tool-call" || flowKind === "tool" || flowKind === "tool-result") {
+				kind = "tool";
+			} else if (reasoning) kind = "reasoning";
+			else if (flowKind === "message" || flowKind === "assistant-step" || flowKind === "assistant") {
+				kind = "assistant";
+			} else if (flowKind === "context") kind = "context";
+			else if (flowKind === "user") kind = "user";
 			const tool = toolCard === null ? "" : toolCard.getAttribute("data-tool") || "";
 			const turn = row === null || row.dataset.chatTurn === undefined ? null : row.dataset.chatTurn;
 			return { kind, tool, turn, folded };
@@ -1274,9 +1294,7 @@ window.__ModuleLoader__.load({
 				acceptNode(node) {
 					const value = node.nodeValue;
 					if (value === null || value.trim() === "") return NodeFilter.FILTER_REJECT;
-					const parent = node.parentElement;
-					if (parent === null) return NodeFilter.FILTER_REJECT;
-					if (parent.closest(SKIP_SELECTOR) !== null) return NodeFilter.FILTER_REJECT;
+					if (skippedTextNode(node)) return NodeFilter.FILTER_REJECT;
 					return NodeFilter.FILTER_ACCEPT;
 				},
 			});
@@ -1474,9 +1492,7 @@ window.__ModuleLoader__.load({
 					acceptNode(node) {
 						const value = node.nodeValue;
 						if (value === null || value.trim() === "") return NodeFilter.FILTER_REJECT;
-						const parent = node.parentElement;
-						if (parent === null) return NodeFilter.FILTER_REJECT;
-						if (parent.closest(SKIP_SELECTOR) !== null) return NodeFilter.FILTER_REJECT;
+						if (skippedTextNode(node)) return NodeFilter.FILTER_REJECT;
 						return NodeFilter.FILTER_ACCEPT;
 					},
 				});
