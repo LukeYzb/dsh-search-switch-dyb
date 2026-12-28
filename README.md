@@ -54,7 +54,7 @@ dsh plugin --profile web add dsh-search-switch-dyb --registry https://registry.n
 
 ## 验证
 
-`test/` 的 jsdom + React 18 测试 **81 + 277 项**全绿（0.2.3 开发分支）；0.2.2 发布前通过 81 + 256 项测试与 `npm pack --dry-run` 自检；0.2.1 发布前通过 81 + 242 项测试与 `npm pack --dry-run` 自检；macOS 手动验收通过（0.2.0：2026-12-17，DSH Desktop 0.15.0 / 核心 0.2.3-alpha.3；0.2.1：2026-12-24 复验通过；0.2.2：2026-12-25 复验通过）；npm tarball 安装 / 卸载在干净 profile 验证通过（0.2.0）；Windows 侧由 Windows 设备验收（0.2.2：2026-12-25 复验通过，含 Ctrl+点击引用）；0.2.3：2026-12-26 修复搜索结果锚点后在 DSH Desktop 0.15.1 / 核心 0.2.3-alpha.4 上 live 验证通过；2026-12-28 跨文本节点锚点与折叠推理展开修复通过 81 + 277 项自动化测试（界面实测待复验）。
+`test/` 的 jsdom + React 18 测试 **81 + 277 项**全绿（0.2.3 开发分支）；0.2.2 发布前通过 81 + 256 项测试与 `npm pack --dry-run` 自检；0.2.1 发布前通过 81 + 242 项测试与 `npm pack --dry-run` 自检；macOS 手动验收通过（0.2.0：2026-12-17，DSH Desktop 0.15.0 / 核心 0.2.3-alpha.3；0.2.1：2026-12-24 复验通过；0.2.2：2026-12-25 复验通过）；npm tarball 安装 / 卸载在干净 profile 验证通过（0.2.0）；Windows 侧由 Windows 设备验收（0.2.2：2026-12-25 复验通过，含 Ctrl+点击引用）；0.2.3：2026-12-26 修复搜索结果锚点后在 DSH Desktop 0.15.1 / 核心 0.2.3-alpha.4 上 live 验证通过；2026-12-28 跨文本节点锚点与折叠推理展开修复通过 81 + 277 项自动化测试，并在 DSH Desktop 0.15.1 / 核心 0.2.3-alpha.4 上 live 复验通过。
 
 ## 已知脆弱点
 
@@ -130,7 +130,7 @@ Requires `dsh >= 0.2.2-rc.1 < 0.3.0` and the Web GUI; no build step, no network,
 
 ### Verification
 
-The `test/` suite (jsdom + React 18) passes **81 + 277 checks** (0.2.3 development branch); 0.2.2 passed 81 + 256 checks and the `npm pack --dry-run` self-check before release; 0.2.1 passed 81 + 242 checks; manual verification on macOS passed (0.2.0: 2026-12-17, DSH Desktop 0.15.0 / core 0.2.3-alpha.3; 0.2.1: re-verified 2026-12-24; 0.2.2: re-verified 2026-12-25); npm tarball install / uninstall was verified in a clean profile (0.2.0); the Windows side is verified on a Windows device (0.2.2: re-verified 2026-12-25, including Ctrl+click quote search); 0.2.3: live-verified on 2026-12-26 against DSH Desktop 0.15.1 / core 0.2.3-alpha.4 after the search-anchor fix; the 2026-12-28 cross-node anchor and collapsed-reasoning expansion fixes passed 81 + 277 automated checks (UI re-verification pending).
+The `test/` suite (jsdom + React 18) passes **81 + 277 checks** (0.2.3 development branch); 0.2.2 passed 81 + 256 checks and the `npm pack --dry-run` self-check before release; 0.2.1 passed 81 + 242 checks; manual verification on macOS passed (0.2.0: 2026-12-17, DSH Desktop 0.15.0 / core 0.2.3-alpha.3; 0.2.1: re-verified 2026-12-24; 0.2.2: re-verified 2026-12-25); npm tarball install / uninstall was verified in a clean profile (0.2.0); the Windows side is verified on a Windows device (0.2.2: re-verified 2026-12-25, including Ctrl+click quote search); 0.2.3: live-verified on 2026-12-26 against DSH Desktop 0.15.1 / core 0.2.3-alpha.4 after the search-anchor fix; the 2026-12-28 cross-node anchor and collapsed-reasoning expansion fixes passed 81 + 277 automated checks and were live re-verified on DSH Desktop 0.15.1 / core 0.2.3-alpha.4.
 
 ### Known fragile points
 
