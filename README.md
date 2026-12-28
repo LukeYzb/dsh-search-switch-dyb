@@ -38,7 +38,7 @@
 
 | 分支 | 用途 | 版本 |
 |---|---|---|
-| `main` | 发布分支，默认分支 | 0.2.2 |
+| `main` | 发布分支，默认分支 | 0.2.3 |
 | `0.2.3` | win / mac 兼容开发分支 | 0.2.3 |
 | `0.2.2` | 上一版开发分支（已发布） | 0.2.2 |
 
@@ -114,7 +114,7 @@ Windows 上装测试依赖见 [PUBLISH.md](./PUBLISH.md) 第 1 节。改 `client
 
 | Branch | Purpose | Version |
 |---|---|---|
-| `main` | Release branch, default | 0.2.2 |
+| `main` | Release branch, default | 0.2.3 |
 | `0.2.3` | Windows / macOS compatible development branch | 0.2.3 |
 | `0.2.2` | Previous development branch (released) | 0.2.2 |
 
