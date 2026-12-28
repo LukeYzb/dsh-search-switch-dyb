@@ -23,7 +23,7 @@
 **3. 搜索** — `Ctrl+F`（`⌘F`）搜当前会话，`Ctrl+Shift+F`（`⇧⌘F`）搜全部会话；会话头部有放大镜入口。面板已开时再按同一个快捷键收起，按另一个快捷键保留查询与范围直接切换模式。
 
 - 范围：会话目录 / 会话内容 / 会话全部；选项：`Aa` 区分大小写、`W` 整词（中文不受影响）、`.*` 正则；自动记录最近 8 条搜索。
-- 当前会话：优先搜已加载的整段事件窗口（正文、推理、工具调用与参数、工具结果、注入上下文），按轮分组，可按来源角色筛选；事件窗口不可用时退回扫已加载的 DOM。结果按轮次排序，同轮内精确命中在前、模糊匹配（设置开关）的近似命中在后。折叠内容自动展开，0 结果自动往更早历史翻 3 页。
+- 当前会话：优先搜已加载的整段事件窗口（正文、推理、工具调用与参数、工具结果、注入上下文），按轮分组，可按来源角色筛选；事件窗口不可用时退回扫已加载的 DOM。结果按轮次排序，同轮内精确命中在前、模糊匹配（设置开关）的近似命中在后。折叠内容自动展开；折叠的推理正文在命中结果点击后会先展开对应推理标题行，等正文挂载后再定位。0 结果自动往更早历史翻 3 页。粗体、行内代码、列表等被拆成多个文本节点的富文本命中，也会定位到正确行并逐词高亮。
 - 引用快速搜索：Windows / Linux 上 `Ctrl+点击`、macOS 上 `⌘+点击` 输入框里的引用文本，会把引用文本替换进搜索框并搜索当前会话；会临时切回会话内容、全部角色，并关闭正则 / 整词匹配。
 - 全局：走宿主 `ctx.sessions.search` 索引，需要 profile 里 `session-query-sqlite` 的 `openAt: first-search`；未开启时提示并退回按会话标题 / 路径匹配。宿主索引是字面量查询，大小写 / 整词 / 正则只作用于会话目录和当前会话。结果支持 `↑` / `↓` 选中、`Enter` 打开，计数显示 `n/m`。
 - 高亮用 CSS Custom Highlight API，不插 React DOM；防抖 / 翻页 / 全局请求期间结果末尾显示「搜索中…」；面板下沿可拖，双击横条折叠 / 还原，`Esc` 复位。
@@ -54,11 +54,15 @@ dsh plugin --profile web add dsh-search-switch-dyb --registry https://registry.n
 
 ## 验证
 
-`test/` 的 jsdom + React 18 测试 **81 + 263 项**全绿（0.2.3 开发分支）；0.2.2 发布前通过 81 + 256 项测试与 `npm pack --dry-run` 自检；0.2.1 发布前通过 81 + 242 项测试与 `npm pack --dry-run` 自检；macOS 手动验收通过（0.2.0：2026-12-17，DSH Desktop 0.15.0 / 核心 0.2.3-alpha.3；0.2.1：2026-12-24 复验通过；0.2.2：2026-12-25 复验通过）；npm tarball 安装 / 卸载在干净 profile 验证通过（0.2.0）；Windows 侧由 Windows 设备验收（0.2.2：2026-12-25 复验通过，含 Ctrl+点击引用）；0.2.3：2026-12-26 修复搜索结果锚点后在 DSH Desktop 0.15.1 / 核心 0.2.3-alpha.4 上 live 验证通过。
+`test/` 的 jsdom + React 18 测试 **81 + 277 项**全绿（0.2.3 开发分支）；0.2.2 发布前通过 81 + 256 项测试与 `npm pack --dry-run` 自检；0.2.1 发布前通过 81 + 242 项测试与 `npm pack --dry-run` 自检；macOS 手动验收通过（0.2.0：2026-12-17，DSH Desktop 0.15.0 / 核心 0.2.3-alpha.3；0.2.1：2026-12-24 复验通过；0.2.2：2026-12-25 复验通过）；npm tarball 安装 / 卸载在干净 profile 验证通过（0.2.0）；Windows 侧由 Windows 设备验收（0.2.2：2026-12-25 复验通过，含 Ctrl+点击引用）；0.2.3：2026-12-26 修复搜索结果锚点后在 DSH Desktop 0.15.1 / 核心 0.2.3-alpha.4 上 live 验证通过；2026-12-28 跨文本节点锚点与折叠推理展开修复通过 81 + 277 项自动化测试（界面实测待复验）。
 
 ## 已知脆弱点
 
 `@` 模糊依赖 `ctx.inputTriggers` 上运行时可见的 `live.sources`（TS `private` 字段）；宿主改成 `#private` 时只有它静默失效，搜索不受影响。备用方案是改包 `ctx.remote.sessionReferenceResolver.candidates`。
+
+富文本锚点依赖宿主 `[data-chat-flow-key]` / `data-chat-turn` 行结构，并按常见块级标签拼接文本；纯 Markdown 语法命中（如 `**`）或尚未渲染的历史行仍可能没有可定位锚点。
+
+折叠推理展开依赖宿主 `data-variant="think"`、`data-disclosure-row` 以及 `data-chat-node-key` 中的 `turn:step`；宿主改动推理折叠结构时，需要同步更新选择器和测试。
 
 ## 开发
 
@@ -95,7 +99,7 @@ Windows 上装测试依赖见 [PUBLISH.md](./PUBLISH.md) 第 1 节。改 `client
 **3. Search** — `Ctrl+F` (`⌘F`) searches this chat, `Ctrl+Shift+F` (`⇧⌘F`) searches all chats; there is also a magnifier in the session header. Pressing the same shortcut again closes the open panel; pressing the other one keeps the query and scope and switches the mode in place.
 
 - Scope: Chat titles / Chat content / All; options: `Aa` case sensitive, `W` whole word (Chinese is unaffected), `.*` regex; the last 8 searches are recorded automatically.
-- This chat: prefers the loaded event window for the whole conversation (text, reasoning, tool calls and arguments, tool results, injected context), grouped by turn and filterable by source role; falls back to scanning the loaded DOM when no event window is available. Results are ordered by turn, with exact hits before fuzzy near hits (a setting, gaps of at most 5 characters) inside each turn. Collapsed content is auto-expanded, and 3 older pages are paged automatically when there are no hits.
+- This chat: prefers the loaded event window for the whole conversation (text, reasoning, tool calls and arguments, tool results, injected context), grouped by turn and filterable by source role; falls back to scanning the loaded DOM when no event window is available. Results are ordered by turn, with exact hits before fuzzy near hits (a setting, gaps of at most 5 characters) inside each turn. Collapsed content is auto-expanded; a hit inside collapsed reasoning clicks the matching reasoning header first, waits for the body to mount, then anchors. Three older pages are paged automatically when there are no hits. Hits inside rich text split across multiple nodes (bold, inline code, list items) are anchored to the row and highlighted token by token.
 - Quote quick search: `Ctrl+click` on Windows/Linux or `⌘+click` on macOS a quoted passage in the composer to replace the search query with that passage and search this chat; it temporarily switches to chat content, all source roles, and turns regex / whole-word matching off.
 - All chats: uses the host's `ctx.sessions.search` index; the profile needs `session-query-sqlite` with `openAt: first-search`, otherwise the panel says so and falls back to title / path matching. The host index is a literal query, so case / whole word / regex apply only to chat titles and this chat. Results support `↑` / `↓` selection and `Enter` to open, with an `n/m` counter.
 - Highlights use the CSS Custom Highlight API (no DOM nodes inserted into React's tree); an animated "Searching…" row sits at the end of the results during debounce / paging / the global request; drag the panel's bottom edge, double-click the bar to collapse / restore, `Esc` resets.
@@ -126,11 +130,15 @@ Requires `dsh >= 0.2.2-rc.1 < 0.3.0` and the Web GUI; no build step, no network,
 
 ### Verification
 
-The `test/` suite (jsdom + React 18) passes **81 + 263 checks** (0.2.3 development branch); 0.2.2 passed 81 + 256 checks and the `npm pack --dry-run` self-check before release; 0.2.1 passed 81 + 242 checks; manual verification on macOS passed (0.2.0: 2026-12-17, DSH Desktop 0.15.0 / core 0.2.3-alpha.3; 0.2.1: re-verified 2026-12-24; 0.2.2: re-verified 2026-12-25); npm tarball install / uninstall was verified in a clean profile (0.2.0); the Windows side is verified on a Windows device (0.2.2: re-verified 2026-12-25, including Ctrl+click quote search); 0.2.3: live-verified on 2026-12-26 against DSH Desktop 0.15.1 / core 0.2.3-alpha.4 after the search-anchor fix.
+The `test/` suite (jsdom + React 18) passes **81 + 277 checks** (0.2.3 development branch); 0.2.2 passed 81 + 256 checks and the `npm pack --dry-run` self-check before release; 0.2.1 passed 81 + 242 checks; manual verification on macOS passed (0.2.0: 2026-12-17, DSH Desktop 0.15.0 / core 0.2.3-alpha.3; 0.2.1: re-verified 2026-12-24; 0.2.2: re-verified 2026-12-25); npm tarball install / uninstall was verified in a clean profile (0.2.0); the Windows side is verified on a Windows device (0.2.2: re-verified 2026-12-25, including Ctrl+click quote search); 0.2.3: live-verified on 2026-12-26 against DSH Desktop 0.15.1 / core 0.2.3-alpha.4 after the search-anchor fix; the 2026-12-28 cross-node anchor and collapsed-reasoning expansion fixes passed 81 + 277 automated checks (UI re-verification pending).
 
 ### Known fragile points
 
 The `@` fuzzy matching depends on `live.sources` being visible on `ctx.inputTriggers` at runtime (a TS `private` field); if the host switches to `#private`, only that feature silently stops working, search is unaffected. The fallback is to patch `ctx.remote.sessionReferenceResolver.candidates`.
+
+Rich-text anchoring relies on the host's `[data-chat-flow-key]` / `data-chat-turn` row structure and joins text by common block-level tags; pure Markdown-syntax hits (such as `**`) or history rows that are not rendered yet may still have no locatable anchor.
+
+Expanding collapsed reasoning relies on the host's `data-variant="think"`, `data-disclosure-row`, and the `turn:step` suffix in `data-chat-node-key`; if the host changes the reasoning disclosure structure, these selectors and their tests need updating.
 
 ### Development
 

@@ -1418,12 +1418,13 @@ window.__ModuleLoader__.load({
 				if (event.type === "assistant/message") {
 					const message = data.message !== null && typeof data.message === "object" ? data.message : {};
 					const at = typeof data.turn === "number" ? data.turn : turn;
+					const step = typeof data.step === "number" ? data.step : null;
 					for (const block of Array.isArray(message.content) ? message.content : []) {
 						if (block === null || typeof block !== "object") continue;
 						if (block.type === "reasoning" && typeof block.text === "string") {
-							push("reasoning", block.text, { turn: at, seq: event.seq });
+							push("reasoning", block.text, { turn: at, seq: event.seq, step });
 						} else if (block.type === "text" && typeof block.text === "string") {
-							push("assistant", block.text, { turn: at, seq: event.seq });
+							push("assistant", block.text, { turn: at, seq: event.seq, step });
 						}
 					}
 					continue;
@@ -1520,6 +1521,73 @@ window.__ModuleLoader__.load({
 						}
 					}
 					node = walker.nextNode();
+				}
+			}
+			// 富文本兜底：单节点找不到时，把行内可见文本节点按块边界拼成一份文本，
+			// 用与事件记录相同的 matcher 命中，再按 offset 映射回各节点的 Range。
+			if (ranges.length === 0) {
+				const blockTags = new Set([
+					"ADDRESS", "ARTICLE", "ASIDE", "BLOCKQUOTE", "DD", "DIV", "DL", "DT",
+					"FIGCAPTION", "FIGURE", "FOOTER", "FORM", "H1", "H2", "H3", "H4", "H5",
+					"H6", "HEADER", "LI", "MAIN", "NAV", "OL", "P", "PRE", "SECTION", "TABLE",
+					"TBODY", "TD", "TFOOT", "TH", "THEAD", "TR", "UL",
+				]);
+				for (const fallbackRow of rows) {
+					const parts = [];
+					const rowWalker = document.createTreeWalker(fallbackRow, NodeFilter.SHOW_TEXT, {
+						acceptNode(node) {
+							if (node.nodeValue === null) return NodeFilter.FILTER_REJECT;
+							if (skippedTextNode(node)) return NodeFilter.FILTER_REJECT;
+							if (!recordRoleOk(describeNode(node).kind, record.kind)) return NodeFilter.FILTER_REJECT;
+							return NodeFilter.FILTER_ACCEPT;
+						},
+					});
+					let combined = "";
+					let previousBlock = null;
+					let textNode = rowWalker.nextNode();
+					while (textNode !== null) {
+						let block = textNode.parentElement;
+						while (block !== null && block !== fallbackRow && !blockTags.has(block.tagName)) {
+							block = block.parentElement;
+						}
+						if (block === null) block = fallbackRow;
+						if (previousBlock !== null && block !== previousBlock) combined += "\n";
+						const value = textNode.nodeValue === null ? "" : textNode.nodeValue;
+						parts.push({ node: textNode, start: combined.length, end: combined.length + value.length });
+						combined += value;
+						previousBlock = block;
+						textNode = rowWalker.nextNode();
+					}
+					if (parts.length === 0) continue;
+					let spans = null;
+					if (compiled.regex !== null) {
+						spans = regexSpans(combined, compiled.regex, compiled.flags);
+					} else if (compiled.tokens.length > 0) {
+						spans = exactSpans(combined, compiled.tokens, compiled.flags);
+						if (spans === null && fuzzy === true) {
+							const near = fuzzySpans(combined, compiled.tokens, compiled.flags);
+							if (near !== null) spans = near.spans;
+						}
+					}
+					if (spans === null) continue;
+					const found = [];
+					for (const [from, to] of spans) {
+						for (const part of parts) {
+							if (part.end <= from || part.start >= to) continue;
+							const range = document.createRange();
+							range.setStart(part.node, Math.max(from, part.start) - part.start);
+							range.setEnd(part.node, Math.min(to, part.end) - part.start);
+							if (range.startContainer !== range.endContainer || range.startOffset !== range.endOffset) {
+								found.push(range);
+							}
+							if (found.length >= 8) break;
+						}
+						if (found.length >= 8) break;
+					}
+					if (found.length === 0) continue;
+					ranges.push(...found);
+					anchor = found[0];
+					break;
 				}
 			}
 			return { ranges, anchor };
@@ -1714,6 +1782,98 @@ window.__ModuleLoader__.load({
 			});
 		}
 
+		/**
+		 * 折叠的推理（ReasoningRow）收起时只渲染首行摘要，正文要点标题行才会挂载。
+		 * 事件窗口却能搜到完整正文，所以点击推理结果时按事件里的 turn/step 找目标行并展开。
+		 */
+		const reasoningExpansionRuns = new WeakMap();
+
+		function reasoningRowsFor(record) {
+			const root = transcriptRoot();
+			if (root === null) return [];
+			const turn = record.turn === null || record.turn === undefined ? null : String(record.turn);
+			if (turn === null) return [];
+			const rows = Array.from(root.querySelectorAll('[data-chat-flow-key][data-chat-turn="' + turn + '"]'));
+			let candidates = rows.filter(
+				(row) =>
+					row.getAttribute("data-chat-flow-kind") === "assistant-step" &&
+					row.getAttribute("data-chat-group-part") === "reasoning",
+			);
+			if (candidates.length === 0) {
+				candidates = rows.filter(
+					(row) =>
+						row.getAttribute("data-chat-group-key") === null &&
+						row.querySelector("[data-turn-process-inline]") !== null,
+				);
+			}
+			if (record.step !== null && record.step !== undefined) {
+				const suffix = turn + ":" + String(record.step);
+				const keyed = candidates.filter((row) => {
+					const key = row.getAttribute("data-chat-node-key");
+					return key !== null && key.endsWith(suffix);
+				});
+				if (keyed.length > 0) return keyed;
+			}
+			return candidates;
+		}
+
+		function collapsedReasoningHeaders(record) {
+			const headers = [];
+			for (const row of reasoningRowsFor(record)) {
+				const roots = Array.from(row.querySelectorAll('[data-variant="think"]'));
+				if (roots.length > 0) {
+					for (const root of roots) {
+						const header = root.querySelector('[data-disclosure-row]');
+						if (header !== null && header.getAttribute("aria-expanded") === "false") headers.push(header);
+					}
+				} else {
+					for (const header of row.querySelectorAll('[data-disclosure-row][aria-expanded="false"]')) {
+						headers.push(header);
+					}
+				}
+			}
+			return headers;
+		}
+
+		function waitForReasoningPaint() {
+			return new Promise((resolve) => {
+				if (typeof window.requestAnimationFrame === "function") {
+					window.requestAnimationFrame(() => window.requestAnimationFrame(resolve));
+				} else {
+					window.setTimeout(resolve, 30);
+				}
+			});
+		}
+
+		async function expandReasoning(headers) {
+			const runs = [];
+			for (const header of headers) {
+				if (header.getAttribute("aria-expanded") !== "false") continue;
+				let run = reasoningExpansionRuns.get(header);
+				if (run === undefined) {
+					run = (async () => {
+						try {
+							header.click();
+						} catch (error) {
+							/* 无法点击就继续查看其它推理行 */
+						}
+						await waitForReasoningPaint();
+					})();
+					reasoningExpansionRuns.set(header, run);
+					run.then(
+						() => {
+							if (reasoningExpansionRuns.get(header) === run) reasoningExpansionRuns.delete(header);
+						},
+						() => {
+							if (reasoningExpansionRuns.get(header) === run) reasoningExpansionRuns.delete(header);
+						},
+					);
+				}
+				runs.push(run);
+			}
+			await Promise.all(runs);
+		}
+
 		/** 键盘移动全局结果时，让选中行在结果列表里可见。 */
 		function revealGlobalRow(index) {
 			const panel = document.querySelector("body > .ctk-panel");
@@ -1870,6 +2030,7 @@ window.__ModuleLoader__.load({
 			const queryRef = React.useRef("");
 			const matchesRef = React.useRef([]);
 			const currentRef = React.useRef(0);
+			const locateTokenRef = React.useRef(0);
 			const globalCurrentRef = React.useRef(0);
 			const globalEntriesRef = React.useRef([]);
 			const globalMoveRef = React.useRef(null);
@@ -2019,6 +2180,16 @@ window.__ModuleLoader__.load({
 				rememberQuery(queryRef.current);
 				const next = ((index % found.length) + found.length) % found.length;
 				const match = found[next];
+				const locateToken = ++locateTokenRef.current;
+				const queryAtClick = queryRef.current;
+				const locate = (target) => {
+					if (target === undefined || target.record === undefined) return;
+					const compiled = compileFindQuery(queryRef.current, flagsRef.current);
+					if (compiled.invalid) return;
+					const dom = domAnchorFor(target.record, compiled, getSettings().fuzzy);
+					target.ranges = dom.ranges;
+					target.anchor = dom.anchor;
+				};
 				// 事件命中的 DOM 锚点最多预先算 20 条；选中后面的结果时按需补算，保证高亮与滚动。
 				if (
 					match !== undefined &&
@@ -2026,16 +2197,30 @@ window.__ModuleLoader__.load({
 					(match.anchor === null || match.anchor === undefined) &&
 					match.record !== undefined
 				) {
-					const compiled = compileFindQuery(queryRef.current, flagsRef.current);
-					if (!compiled.invalid) {
-						const dom = domAnchorFor(match.record, compiled, getSettings().fuzzy);
-						match.ranges = dom.ranges;
-						match.anchor = dom.anchor;
-					}
+					locate(match);
 				}
+				const reasoningHeaders =
+					match !== undefined &&
+					match.record !== undefined &&
+					match.record.kind === "reasoning"
+						? collapsedReasoningHeaders(match.record)
+						: [];
 				currentRef.current = next;
 				setCurrent(next);
 				paintHighlights(found, next);
+				if (reasoningHeaders.length > 0) {
+					// 推理正文在收起时不挂载，等宿主完成展开后再重算锚点；期间用户切结果则作废。
+					expandReasoning(reasoningHeaders).then(() => {
+						if (locateTokenRef.current !== locateToken) return;
+						if (currentRef.current !== next) return;
+						if (matchesRef.current[next] !== match) return;
+						if (queryRef.current !== queryAtClick) return;
+						locate(match);
+						paintHighlights(matchesRef.current, next);
+						revealAndScroll(match.anchor);
+					});
+					return;
+				}
 				revealAndScroll(match === undefined ? null : match.anchor);
 			}, [rememberQuery]);
 

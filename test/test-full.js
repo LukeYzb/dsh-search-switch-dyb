@@ -2198,6 +2198,267 @@ async function runDomSuite() {
 	if (savedFindFlags === null) window.localStorage.removeItem(findFlagsKey);
 	else window.localStorage.setItem(findFlagsKey, savedFindFlags);
 
+	console.log("# Z2. 富文本助手消息的跨节点锚点");
+	const richDecoy = document.createElement("div");
+	richDecoy.setAttribute("data-chat-flow-key", "rich-decoy");
+	richDecoy.setAttribute("data-chat-flow-kind", "assistant-step");
+	richDecoy.setAttribute("data-chat-group-part", "response");
+	richDecoy.setAttribute("data-chat-turn", "88");
+	richDecoy.innerHTML = "<p>完全不同的正文，仅用于同轮同角色的定位歧义测试。</p>";
+	document.querySelector("[data-chat-flow]").appendChild(richDecoy);
+	const richRow = document.createElement("div");
+	richRow.setAttribute("data-chat-flow-key", "rich-assistant");
+	richRow.setAttribute("data-chat-flow-kind", "assistant-step");
+	richRow.setAttribute("data-chat-group-part", "response");
+	richRow.setAttribute("data-chat-turn", "88");
+	richRow.innerHTML =
+		"<p>关于你之前提到的 <strong>console-hm 问题记录</strong>，以及 <code>data-chat-flow-kind</code> 的说明。</p>" +
+		"<p>允许新宿主 DOM 的推理与上下文。</p>";
+	document.querySelector("[data-chat-flow]").appendChild(richRow);
+	eventEntries = [
+		{
+			type: "event",
+			event: {
+				type: "assistant/message",
+				seq: 1,
+				time: 1,
+				data: {
+					turn: 88,
+					step: 0,
+					message: {
+						id: "rich-assistant",
+						role: "assistant",
+						source: { kind: "model", provider: "p", model: "m" },
+						content: [
+							{
+								type: "text",
+								text:
+									"关于你之前提到的 console-hm 问题记录，以及 data-chat-flow-kind 的说明。" +
+									"允许新宿主 DOM 的推理与上下文。",
+							},
+						],
+					},
+					stream: [],
+				},
+			},
+		},
+	];
+	findPanel = await openFind(false);
+	findInput = findPanel.querySelector(".ctk-input");
+	setInputValue(findInput, "的 console-hm 问题记录");
+	await tick(520);
+	const richRows = [...findPanel.querySelectorAll(".ctk-row")];
+	check("rich: event result appears", richRows.length === 1, "rows=" + richRows.length);
+	if (richRows.length > 0) richRows[0].dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+	await tick(80);
+	const richCurrent = highlights.get("dsh-search-switch-dyb-current");
+	const richAnchored = richCurrent !== undefined && richCurrent.ranges.length > 0;
+	check("rich: multi-node result anchors", richAnchored, richCurrent ? "ranges=" + richCurrent.ranges.length : "no highlight");
+	const rowKeyOfRange = (range) => {
+		const node = range.startContainer;
+		const element = node.nodeType === window.Node.TEXT_NODE ? node.parentElement : node;
+		return element === null ? null : element.closest("[data-chat-flow-key]")?.getAttribute("data-chat-flow-key");
+	};
+	const richTargetKey =
+		richAnchored && richCurrent.ranges[0] !== undefined
+			? rowKeyOfRange(richCurrent.ranges[0])
+			: null;
+	check(
+		"rich: target row is the one containing the query",
+		richTargetKey === "rich-assistant",
+		"target=" + String(richTargetKey),
+	);
+	if (richAnchored) {
+		const richJoined = richCurrent.ranges.map((range) => range.toString()).join("");
+		check(
+			"rich: every query token is highlighted",
+			richJoined.includes("console-hm") && richJoined.includes("问题记录") && richJoined.includes("的"),
+			richJoined,
+		);
+	} else {
+		check("rich: every query token is highlighted", false, "no anchor");
+	}
+	await closeFind(findPanel);
+	eventEntries = null;
+	for (const listener of [...eventListeners]) listener();
+	richRow.remove();
+	richDecoy.remove();
+	await tick(80);
+
+	console.log("# Z3. 行内节点拆开单词的跨节点锚点");
+	const splitRow = document.createElement("div");
+	splitRow.setAttribute("data-chat-flow-key", "split-assistant");
+	splitRow.setAttribute("data-chat-flow-kind", "assistant-step");
+	splitRow.setAttribute("data-chat-group-part", "response");
+	splitRow.setAttribute("data-chat-turn", "89");
+	splitRow.innerHTML =
+		"<p>关于 的 <strong>console-</strong><em>hm</em> <span>问题记录</span>，以及尾部。</p>";
+	document.querySelector("[data-chat-flow]").appendChild(splitRow);
+	eventEntries = [
+		{
+			type: "event",
+			event: {
+				type: "assistant/message",
+				seq: 2,
+				time: 2,
+				data: {
+					turn: 89,
+					step: 0,
+					message: {
+						id: "split-assistant",
+						role: "assistant",
+						source: { kind: "model", provider: "p", model: "m" },
+						content: [{ type: "text", text: "关于 的 console-hm 问题记录，以及尾部。" }],
+					},
+					stream: [],
+				},
+			},
+		},
+	];
+	findPanel = await openFind(false);
+	findInput = findPanel.querySelector(".ctk-input");
+	setInputValue(findInput, "的 console-hm 问题记录");
+	await tick(520);
+	const splitRows = [...findPanel.querySelectorAll(".ctk-row")];
+	check("split: event result appears", splitRows.length === 1, "rows=" + splitRows.length);
+	if (splitRows.length > 0) splitRows[0].dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+	await tick(80);
+	const splitCurrent = highlights.get("dsh-search-switch-dyb-current");
+	const splitAnchored = splitCurrent !== undefined && splitCurrent.ranges.length > 0;
+	check("split: split-word result anchors", splitAnchored, splitCurrent ? "ranges=" + splitCurrent.ranges.length : "no highlight");
+	const splitTargetKey =
+		splitAnchored && splitCurrent.ranges[0] !== undefined
+			? rowKeyOfRange(splitCurrent.ranges[0])
+			: null;
+	check(
+		"split: target row is correct",
+		splitTargetKey === "split-assistant",
+		"target=" + String(splitTargetKey),
+	);
+	if (splitAnchored) {
+		const splitJoined = splitCurrent.ranges.map((range) => range.toString()).join("");
+		check(
+			"split: every query token is highlighted",
+			splitJoined.includes("console-hm") && splitJoined.includes("问题记录") && splitJoined.includes("的"),
+			splitJoined,
+		);
+	} else {
+		check("split: every query token is highlighted", false, "no anchor");
+	}
+	await closeFind(findPanel);
+	eventEntries = null;
+	for (const listener of [...eventListeners]) listener();
+	splitRow.remove();
+	await tick(80);
+
+	console.log("# Z4. 折叠推理结果的点击展开与锚点");
+	const reasoningTurn = 91;
+	const makeReasoningRow = (flowKey, nodeKey) => {
+		const row = document.createElement("div");
+		row.setAttribute("data-chat-flow-key", flowKey);
+		row.setAttribute("data-chat-node-key", nodeKey);
+		row.setAttribute("data-chat-flow-kind", "assistant-step");
+		row.setAttribute("data-chat-group-part", "reasoning");
+		row.setAttribute("data-chat-turn", String(reasoningTurn));
+		const root = document.createElement("div");
+		root.setAttribute("data-variant", "think");
+		const header = document.createElement("div");
+		header.setAttribute("data-disclosure-row", "true");
+		header.setAttribute("role", "button");
+		header.setAttribute("aria-expanded", "false");
+		root.appendChild(header);
+		row.appendChild(root);
+		document.querySelector("[data-chat-flow]").appendChild(row);
+		return { row, root, header };
+	};
+	const targetReasoning = makeReasoningRow("reasoning-target", "14:assistant-step91:0");
+	targetReasoning.header.textContent = "思考：先看当前结构。";
+	let targetReasoningOpened = 0;
+	targetReasoning.header.addEventListener("click", () => {
+		if (targetReasoning.header.getAttribute("aria-expanded") === "true") return;
+		targetReasoningOpened += 1;
+		targetReasoning.header.setAttribute("aria-expanded", "true");
+		const body = document.createElement("div");
+		body.textContent = "推理正文：这里在收起时没有挂载，包含 推理展开专用词。";
+		targetReasoning.root.appendChild(body);
+	});
+	const decoyReasoning = makeReasoningRow("reasoning-decoy", "14:assistant-step91:1");
+	decoyReasoning.header.textContent = "另一段推理。";
+	let decoyReasoningOpened = 0;
+	decoyReasoning.header.addEventListener("click", () => {
+		decoyReasoningOpened += 1;
+		decoyReasoning.header.setAttribute("aria-expanded", "true");
+	});
+	eventEntries = [
+		{
+			type: "event",
+			event: {
+				type: "assistant/message",
+				seq: 3,
+				time: 3,
+				data: {
+					turn: reasoningTurn,
+					step: 0,
+					message: {
+						id: "reasoning-target",
+						role: "assistant",
+						source: { kind: "model", provider: "p", model: "m" },
+						content: [{ type: "reasoning", text: "推理正文：这里在收起时没有挂载，包含 推理展开专用词。" }],
+					},
+					stream: [],
+				},
+			},
+		},
+	];
+	findPanel = await openFind(false);
+	findInput = findPanel.querySelector(".ctk-input");
+	setInputValue(findInput, "推理展开专用词");
+	await tick(520);
+	const reasoningRows = [...findPanel.querySelectorAll(".ctk-row")];
+	check("reasoning: event result appears", reasoningRows.length === 1, "rows=" + reasoningRows.length);
+	if (reasoningRows.length > 0) {
+		reasoningRows[0].dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+	}
+	await tick(260);
+	const reasoningCurrent = highlights.get("dsh-search-switch-dyb-current");
+	const reasoningAnchored = reasoningCurrent !== undefined && reasoningCurrent.ranges.length > 0;
+	check(
+		"reasoning: collapsed body expands on click",
+		targetReasoningOpened === 1 && targetReasoning.header.getAttribute("aria-expanded") === "true",
+		"opened=" + targetReasoningOpened,
+	);
+	check(
+		"reasoning: decoy row is not expanded",
+		decoyReasoningOpened === 0,
+		"opened=" + decoyReasoningOpened,
+	);
+	check(
+		"reasoning: mounted body anchors",
+		reasoningAnchored,
+		reasoningCurrent ? "ranges=" + reasoningCurrent.ranges.length : "no highlight",
+	);
+	const reasoningTargetKey =
+		reasoningAnchored && reasoningCurrent.ranges[0] !== undefined
+			? rowKeyOfRange(reasoningCurrent.ranges[0])
+			: null;
+	check(
+		"reasoning: target row is correct",
+		reasoningTargetKey === "reasoning-target",
+		"target=" + String(reasoningTargetKey),
+	);
+	if (reasoningAnchored) {
+		const reasoningText = reasoningCurrent.ranges.map((range) => range.toString()).join("");
+		check("reasoning: query is highlighted", reasoningText.includes("推理展开专用词"), reasoningText);
+	} else {
+		check("reasoning: query is highlighted", false, "no anchor");
+	}
+	await closeFind(findPanel);
+	eventEntries = null;
+	for (const listener of [...eventListeners]) listener();
+	targetReasoning.row.remove();
+	decoyReasoning.row.remove();
+	await tick(80);
+
 	headerRoot.unmount();
 	gripRoot.unmount();
 	settingsRoot.unmount();
