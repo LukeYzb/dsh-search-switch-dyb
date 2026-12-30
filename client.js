@@ -502,7 +502,7 @@ window.__ModuleLoader__.load({
 			"scope.label": "搜索范围",
 			"scope.directory": "会话目录",
 			"scope.content": "会话内容",
-			"scope.all": "会话全部",
+			"scope.none": "至少选择一个搜索范围",
 			"flag.label": "匹配选项",
 			"flag.case": "区分大小写",
 			"flag.word": "整词匹配",
@@ -584,7 +584,7 @@ window.__ModuleLoader__.load({
 			"scope.label": "搜索范围",
 			"scope.directory": "会话目录",
 			"scope.content": "会话内容",
-			"scope.all": "会话全部",
+			"scope.none": "至少选择一个搜索范围",
 			"flag.label": "匹配选项",
 			"flag.case": "区分大小写",
 			"flag.word": "整词匹配",
@@ -669,7 +669,7 @@ window.__ModuleLoader__.load({
 			"scope.label": "Search scope",
 			"scope.directory": "Chat titles",
 			"scope.content": "Chat content",
-			"scope.all": "All",
+			"scope.none": "Select at least one search scope",
 			"flag.label": "Match options",
 			"flag.case": "Case sensitive",
 			"flag.word": "Whole word",
@@ -2102,7 +2102,11 @@ window.__ModuleLoader__.load({
 			const [globalMore, setGlobalMore] = React.useState(false);
 			const [globalError, setGlobalError] = React.useState("");
 			const [titleOnly, setTitleOnly] = React.useState(false);
-			const [scope, setScope] = React.useState(() => (mode === "global" ? "all" : "content"));
+			const [scope, setScope] = React.useState(() =>
+				mode === "global"
+					? { directory: true, content: true }
+					: { directory: false, content: true },
+			);
 			const [flags, setFlags] = React.useState(() => readFindFlags());
 			const [recent, setRecent] = React.useState(() => readRecentQueries());
 			const [roleFilter, setRoleFilter] = React.useState("all");
@@ -2223,7 +2227,7 @@ window.__ModuleLoader__.load({
 						setBusy(false);
 						return;
 					}
-					if (scopeRef.current === "directory" || compileFindQuery(text, flagsRef.current).invalid) {
+					if (!scopeRef.current.content || compileFindQuery(text, flagsRef.current).invalid) {
 						applyResults([], 0);
 						clearHighlights();
 						setBusy(false);
@@ -2379,7 +2383,7 @@ window.__ModuleLoader__.load({
 				setMode(next.mode === "global" ? "global" : "session");
 				if (quoteSearch) {
 					// 引用点击先保证结果不会被之前的范围 / 角色 / 正则挡住
-					setScope("content");
+					setScope({ directory: false, content: true });
 					setRoleFilter("all");
 					setFlags((previous) =>
 						previous.regex === true || previous.wholeWord === true
@@ -2408,7 +2412,7 @@ window.__ModuleLoader__.load({
 				queryRef.current = query;
 				currentFindQuery = query;
 				if (mode === "global") return undefined;
-				setBusy(query.trim() !== "");
+				setBusy(query.trim() !== "" && scopeRef.current.content);
 				const timer = window.setTimeout(() => search(true), 140);
 				return () => window.clearTimeout(timer);
 			}, [query, mode, search, flags, scope, roleFilter]);
@@ -2453,7 +2457,7 @@ window.__ModuleLoader__.load({
 					setBusy(false);
 					return undefined;
 				}
-				if (scope === "directory" || compileFindQuery(query, flags).invalid) {
+				if (!scope.content || compileFindQuery(query, flags).invalid) {
 					setTitleOnly(false);
 					setBusy(false);
 					return undefined;
@@ -2523,7 +2527,7 @@ window.__ModuleLoader__.load({
 			// 目录（标题 / 路径）匹配：全局下一输入就立刻能显示，不用等宿主索引回来；
 			// 当前会话模式只匹配当前会话自己的目录项。
 			const titleMatches = React.useMemo(() => {
-				if (scope === "content" || compiled.invalid) return [];
+				if (!scope.directory || compiled.invalid) return [];
 				const snapshot = sessionsState;
 				const rows =
 					snapshot !== null && snapshot !== undefined && snapshot.byId !== undefined
@@ -2705,8 +2709,9 @@ window.__ModuleLoader__.load({
 						? h("span", { className: "ctk-snippet" }, ...markQuery(item.cwd, query, flags))
 						: null,
 				);
-			const showTitle = scope !== "content";
-			const showContent = scope !== "directory";
+			const showTitle = scope.directory;
+			const showContent = scope.content;
+			const noScope = !showTitle && !showContent;
 			const currentTitleNode = (item) => titleRowNode(item, false, closePanel);
 			const hostIds = new Set(showContent ? globalRows.map((item) => String(item.sessionId)) : []);
 			const titleExtras = showTitle ? titleMatches.filter((item) => !hostIds.has(String(item.sessionId))) : [];
@@ -2714,7 +2719,7 @@ window.__ModuleLoader__.load({
 			// 全局结果里可键盘选中的行：顺序与 body 渲染一致（宿主结果在前，标题补充在后）
 			let globalEntries = [];
 			if (mode === "global" && query.trim() !== "" && !compiled.invalid) {
-				if (scope === "directory") {
+				if (!showContent) {
 					globalEntries = titleMatches.map((item) => ({ type: "title", item }));
 				} else if (titleOnly) {
 					globalEntries = showTitle
@@ -2797,8 +2802,10 @@ window.__ModuleLoader__.load({
 				body = recentNode !== null ? [recentNode, idle] : [idle];
 			} else if (compiled.invalid) {
 				body = [h("div", { className: "ctk-hint", key: "regex-invalid" }, t("regex.invalid"))];
+			} else if (noScope) {
+				body = [h("div", { className: "ctk-hint", key: "scope-none" }, t("scope.none"))];
 			} else if (mode === "global") {
-				if (scope === "directory") {
+				if (!showContent) {
 					body =
 						titleMatches.length === 0
 							? [h("div", { className: "ctk-hint", key: "global-title-empty" }, t("global.titleNone"))]
@@ -2923,7 +2930,7 @@ window.__ModuleLoader__.load({
 			const canStep =
 				mode === "session" ? showContent && total > 0 : globalEntries.length > 0;
 			let countText = "";
-			if (query.trim() !== "" && !compiled.invalid) {
+			if (query.trim() !== "" && !compiled.invalid && (showTitle || showContent)) {
 				if (mode === "global") {
 					const count = globalEntries.length;
 					countText =
@@ -3057,17 +3064,18 @@ window.__ModuleLoader__.load({
 					h(
 						"div",
 						{ className: "ctk-scope", role: "group", "aria-label": t("scope.label") },
-						...["directory", "content", "all"].map((value) =>
+						...["directory", "content"].map((value) =>
 							h(
 								"button",
 								{
 									type: "button",
 									key: "scope-" + value,
 									className: "ctk-seg",
-									"data-active": scope === value ? "true" : "false",
-									"aria-pressed": scope === value,
+									"data-active": scope[value] === true ? "true" : "false",
+									"aria-pressed": scope[value] === true,
 									title: t("scope.label") + "：" + t("scope." + value),
-									onClick: () => setScope(value),
+									onClick: () =>
+										setScope((previous) => ({ ...previous, [value]: !previous[value] })),
 								},
 								t("scope." + value),
 							),

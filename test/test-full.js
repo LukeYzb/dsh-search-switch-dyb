@@ -428,7 +428,7 @@ async function runDomSuite() {
 	);
 	check(
 		"zh dictionary has the new search labels (no English fallback)",
-		["scope.label", "scope.directory", "scope.content", "scope.all", "flag.label", "flag.case", "flag.word", "flag.regex", "recent.title", "recent.clear", "regex.invalid", "global.flagsNote", "global.regexNote"].every(
+		["scope.label", "scope.directory", "scope.content", "scope.none", "flag.label", "flag.case", "flag.word", "flag.regex", "recent.title", "recent.clear", "regex.invalid", "global.flagsNote", "global.regexNote"].every(
 			(key) => typeof dictionaries.zh?.[key] === "string" && dictionaries.zh[key] !== key,
 		),
 	);
@@ -1300,13 +1300,15 @@ async function runDomSuite() {
 		Array.from(current.querySelectorAll(".ctk-flag")).find((node) => node.getAttribute("aria-label") === label);
 	const scopeButton = (current, label) =>
 		Array.from(current.querySelectorAll(".ctk-seg")).find((node) => node.textContent === label);
+	const activeScopeLabels = (current) =>
+		Array.from(current.querySelectorAll(".ctk-seg[data-active='true']")).map((node) => node.textContent);
 	const click = (node) => node.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
 	let findPanel = await openFind(false);
-	check("search: scope buttons present", findPanel.querySelectorAll(".ctk-seg").length === 3);
+	check("search: scope buttons present", findPanel.querySelectorAll(".ctk-seg").length === 2);
 	check(
 		"search: session default scope is content",
-		findPanel.querySelector(".ctk-seg[data-active='true']")?.textContent === "会话内容",
-		findPanel.querySelector(".ctk-seg[data-active='true']")?.textContent,
+		activeScopeLabels(findPanel).join("|") === "会话内容",
+		activeScopeLabels(findPanel).join("|"),
 	);
 	check("search: three match option buttons", findPanel.querySelectorAll(".ctk-flag").length === 3);
 	let findInput = findPanel.querySelector(".ctk-input");
@@ -1403,36 +1405,57 @@ async function runDomSuite() {
 
 	findPanel = await openFind(true);
 	check(
-		"search: global default scope is all",
-		findPanel.querySelector(".ctk-seg[data-active='true']")?.textContent === "会话全部",
-		findPanel.querySelector(".ctk-seg[data-active='true']")?.textContent,
+		"search: global default scope selects both toggles",
+		activeScopeLabels(findPanel).join("|") === "会话目录|会话内容",
+		activeScopeLabels(findPanel).join("|"),
 	);
 	findInput = findPanel.querySelector(".ctk-input");
 	setInputValue(findInput, "发布记录");
 	await tick(420);
 	check(
-		"scope all: title row shows while the host search is pending",
+		"scope both: title row shows while the host search is pending",
 		findPanel.querySelectorAll(".ctk-row").length === 1 && findPanel.textContent.includes("另一个会话"),
 		"rows=" + findPanel.querySelectorAll(".ctk-row").length,
 	);
-	const callsAfterAll = searchCalls.length;
-	check("scope all: host search was called", callsAfterAll >= 1, "calls=" + callsAfterAll);
-	click(scopeButton(findPanel, "会话目录"));
-	await tick(420);
-	check(
-		"scope directory: title match shown, no searching row",
-		findPanel.querySelectorAll(".ctk-row").length === 1 && findPanel.querySelector(".ctk-searching") === null,
-		"rows=" + findPanel.querySelectorAll(".ctk-row").length,
-	);
-	check("scope directory: host search not called", searchCalls.length === callsAfterAll, "calls=" + searchCalls.length);
+	const callsAfterBoth = searchCalls.length;
+	check("scope both: host search was called", callsAfterBoth >= 1, "calls=" + callsAfterBoth);
 	click(scopeButton(findPanel, "会话内容"));
 	await tick(420);
 	check(
-		"scope content: title matches hidden while waiting",
-		findPanel.querySelectorAll(".ctk-row").length === 0 && findPanel.querySelector(".ctk-searching") !== null,
+		"scope directory only: title match shown, no searching row",
+		findPanel.querySelectorAll(".ctk-row").length === 1 &&
+			findPanel.querySelector(".ctk-searching") === null &&
+			activeScopeLabels(findPanel).join("|") === "会话目录",
 		"rows=" + findPanel.querySelectorAll(".ctk-row").length,
 	);
-	check("scope content: host search called again", searchCalls.length === callsAfterAll + 1, "calls=" + searchCalls.length);
+	check(
+		"scope directory only: host search not called",
+		searchCalls.length === callsAfterBoth,
+		"calls=" + searchCalls.length,
+	);
+	click(scopeButton(findPanel, "会话目录"));
+	await tick(420);
+	check(
+		"scope none: hint shown and no host search",
+		findPanel.querySelector(".ctk-row") === null &&
+			findPanel.textContent.includes("至少选择一个搜索范围") &&
+			searchCalls.length === callsAfterBoth,
+		"rows=" + findPanel.querySelectorAll(".ctk-row").length + " calls=" + searchCalls.length,
+	);
+	click(scopeButton(findPanel, "会话内容"));
+	await tick(420);
+	check(
+		"scope content only: title matches hidden while waiting",
+		findPanel.querySelectorAll(".ctk-row").length === 0 &&
+			findPanel.querySelector(".ctk-searching") !== null &&
+			activeScopeLabels(findPanel).join("|") === "会话内容",
+		"rows=" + findPanel.querySelectorAll(".ctk-row").length,
+	);
+	check(
+		"scope content only: host search called",
+		searchCalls.length === callsAfterBoth + 1,
+		"calls=" + searchCalls.length,
+	);
 	if (typeof pendingSearchResolve === "function") {
 		pendingSearchResolve({
 			ok: true,
@@ -1441,20 +1464,26 @@ async function runDomSuite() {
 	}
 	await tick(100);
 	check(
-		"scope content: host row shown without title fallback",
+		"scope content only: host row shown without title fallback",
 		findPanel.querySelectorAll(".ctk-row").length === 1 &&
 			findPanel.textContent.includes("另一条消息里提到") &&
 			!findPanel.textContent.includes("标题匹配"),
 		"rows=" + findPanel.querySelectorAll(".ctk-row").length,
 	);
-	click(scopeButton(findPanel, "会话全部"));
+	click(scopeButton(findPanel, "会话目录"));
 	await tick(420);
 	check(
-		"scope all: title row returns immediately",
+		"scope both: title row returns immediately",
 		findPanel.querySelectorAll(".ctk-row").length === 1 &&
 			findPanel.textContent.includes("另一个会话") &&
-			findPanel.querySelector(".ctk-searching") !== null,
+			findPanel.querySelector(".ctk-searching") !== null &&
+			activeScopeLabels(findPanel).join("|") === "会话目录|会话内容",
 		"rows=" + findPanel.querySelectorAll(".ctk-row").length,
+	);
+	check(
+		"scope both: host search called again",
+		searchCalls.length === callsAfterBoth + 2,
+		"calls=" + searchCalls.length,
 	);
 	if (typeof pendingSearchResolve === "function") {
 		pendingSearchResolve({
@@ -1464,11 +1493,11 @@ async function runDomSuite() {
 	}
 	await tick(100);
 	check(
-		"scope all: host row deduplicates the title row",
+		"scope both: host row deduplicates the title row",
 		findPanel.querySelectorAll(".ctk-row").length === 1 && !findPanel.textContent.includes("标题匹配"),
 		"rows=" + findPanel.querySelectorAll(".ctk-row").length,
 	);
-	click(scopeButton(findPanel, "会话目录"));
+	click(scopeButton(findPanel, "会话内容"));
 	await tick(120);
 	click(flagButton(findPanel, "正则表达式"));
 	setInputValue(findPanel.querySelector(".ctk-input"), "另一个.*发布");
@@ -1487,22 +1516,35 @@ async function runDomSuite() {
 	setInputValue(findInput, "会话（测试）");
 	await tick(420);
 	check(
-		"session scope content: current title is not searched",
-		findPanel.querySelectorAll(".ctk-row").length === 0,
+		"session scope content only: current title is not searched",
+		findPanel.querySelectorAll(".ctk-row").length === 0 &&
+			activeScopeLabels(findPanel).join("|") === "会话内容",
+		"rows=" + findPanel.querySelectorAll(".ctk-row").length,
+	);
+	click(scopeButton(findPanel, "会话内容"));
+	await tick(420);
+	check(
+		"session scope none: hint shown without selecting a scope",
+		findPanel.querySelector(".ctk-row") === null &&
+			findPanel.textContent.includes("至少选择一个搜索范围") &&
+			activeScopeLabels(findPanel).length === 0,
 		"rows=" + findPanel.querySelectorAll(".ctk-row").length,
 	);
 	click(scopeButton(findPanel, "会话目录"));
 	await tick(420);
 	check(
-		"session scope directory: matches the current chat title",
-		findPanel.querySelectorAll(".ctk-row").length === 1 && findPanel.textContent.includes("当前会话（测试）"),
+		"session scope directory only: matches the current chat title",
+		findPanel.querySelectorAll(".ctk-row").length === 1 &&
+			findPanel.textContent.includes("当前会话（测试）") &&
+			activeScopeLabels(findPanel).join("|") === "会话目录",
 		"rows=" + findPanel.querySelectorAll(".ctk-row").length,
 	);
-	click(scopeButton(findPanel, "会话全部"));
+	click(scopeButton(findPanel, "会话内容"));
 	await tick(420);
 	check(
-		"session scope all: current chat title row included",
-		findPanel.querySelectorAll(".ctk-row").length === 1,
+		"session scope both: current chat title row included",
+		findPanel.querySelectorAll(".ctk-row").length === 1 &&
+			activeScopeLabels(findPanel).join("|") === "会话目录|会话内容",
 		"rows=" + findPanel.querySelectorAll(".ctk-row").length,
 	);
 	await closeFind(findPanel);
@@ -1550,14 +1592,17 @@ async function runDomSuite() {
 	await tick(120);
 	findPanel = document.querySelector("body > .ctk-panel");
 	check(
-		"other shortcut switches mode and keeps the query",
+		"other shortcut switches mode and keeps the query and scope",
 		findPanel !== null &&
 			findPanel.querySelector(".ctk-mode").textContent === "全部会话" &&
-			findPanel.querySelector(".ctk-input").value === "输入框高度",
+			findPanel.querySelector(".ctk-input").value === "输入框高度" &&
+			activeScopeLabels(findPanel).join("|") === "会话内容",
 		findPanel &&
 			findPanel.querySelector(".ctk-mode").textContent +
 				" / " +
-				findPanel.querySelector(".ctk-input").value,
+				findPanel.querySelector(".ctk-input").value +
+				" / " +
+				activeScopeLabels(findPanel).join("|"),
 	);
 	window.dispatchEvent(
 		new window.KeyboardEvent("keydown", {
@@ -2055,9 +2100,9 @@ async function runDomSuite() {
 		findPanel === null ? "no panel" : findPanel.querySelector(".ctk-mode").textContent,
 	);
 	check(
-		"quote: scope falls back to content",
+		"quote: scope falls back to content only",
 		findPanel !== null &&
-			findPanel.querySelector(".ctk-seg[data-active='true']")?.textContent === "会话内容",
+			activeScopeLabels(findPanel).join("|") === "会话内容",
 		findPanel === null
 			? "no panel"
 			: findPanel.querySelector(".ctk-seg[data-active='true']")?.textContent,
