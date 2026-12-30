@@ -21,7 +21,7 @@ export const Config = z.object({
 		.boolean()
 		.default(true)
 		.volatile()
-		.description("Fuzzy matching for the find panel and @ candidates"),
+		.description("Fuzzy matching for the find panel"),
 	composerHeight: z.boolean().default(true).volatile().description("Drag the composer height"),
 	actionsLeft: z.boolean().default(true).volatile().description("Decision buttons on the left"),
 });

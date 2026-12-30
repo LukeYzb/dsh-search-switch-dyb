@@ -9,18 +9,18 @@
 |---|---|
 | 系统 | macOS 15.6.1，arm64（Apple Silicon） |
 | Node | 24.19.0 |
-| DSH | 0.2.2-rc.5 |
-| 代码分支 | `0.2.3`（win / mac 兼容分支） |
+| DSH | `>=0.3.0-rc.2 <0.5.0-0`（0.3 / 0.4；0.4 实机待验证） |
+| 代码分支 | `0.2.4`（win / mac 兼容分支） |
 | profile | `~/.dsh/profiles/web` |
 | 源码目录 | `~/Desktop/dsh-plugins/dsh-search-switch-dyb` |
 
-`main` 是发布分支（默认分支），当前发布 0.2.3；`0.2.3` 是当前 win / mac 兼容代码分支，已与 `main` 同一发布内容。`0.2.2` 保留为上一发布版本；更早的开发分支（`0.2.0`、`0.1.0`、`snbc_win`、`mac` 等）历史提交保留在 `main` 中。
+`main` 是发布分支（默认分支），当前发布 0.2.3；`0.2.4` 是当前 win / mac 兼容代码分支；`0.2.3` 保留为上一发布版本。更早的开发分支（`0.2.0`、`0.1.0`、`snbc_win`、`mac` 等）历史提交保留在 `main` 中。
 
 ## 1. 前置检查
 
 | 检查 | 命令 | 期望 |
 |---|---|---|
-| DSH 可执行 | `dsh --version` | `0.2.2-rc.5`（或 `>=0.2.2-rc.1 <0.3.0`） |
+| DSH 可执行 | `dsh --version` | `>=0.3.0-rc.2 <0.5.0-0` |
 | Node | `node -v` | ≥ 20（本机 24.19.0） |
 | Web profile | `ls ~/.dsh/profiles/web/package.json` | 文件存在；没有就先启动一次 DSH web 再关掉 |
 | git | `git --version` | 任意 2.x |
@@ -51,12 +51,12 @@ Host github.com
 ```bash
 mkdir -p ~/Desktop/dsh-plugins
 cd ~/Desktop/dsh-plugins
-# 普通安装 / 发布：main；开发 / 验证：0.2.3（win、mac 通用）
-git clone --branch 0.2.3 git@github.com:LukeYzb/dsh-search-switch-dyb.git
+# 普通安装 / 发布：main；开发 / 验证：0.2.4（win、mac 通用）
+git clone --branch 0.2.4 git@github.com:LukeYzb/dsh-search-switch-dyb.git
 cd dsh-search-switch-dyb
 ```
 
-普通安装 / 发布用 `--branch main`；开发和验证用 `--branch 0.2.3`（win、mac 兼容代码分支）。
+普通安装 / 发布用 `--branch main`；开发和验证用 `--branch 0.2.4`（win、mac 兼容代码分支）。
 
 **克隆后不要移动/改名目录**：profile 里保存的是该目录的绝对 `link:` 路径，移动后插件会加载失败。
 
@@ -86,8 +86,8 @@ dsh --profile web --dump-config | grep -i -A5 search-switch
 ```bash
 cd test
 env -u npm_config_allow_scripts npm install --no-audit --no-fund --registry https://registry.npmjs.org
-node test-toolkit.js   # 81 项
-node test-full.js     # 277 项
+node test-toolkit.js   # 85 项
+node test-full.js     # 269 项
 ```
 
 两套都应以 `ALL CHECKS PASSED` 结束。
@@ -96,7 +96,7 @@ node test-full.js     # 277 项
 
 ## 6. 重启与真机验证
 
-浏览器里的 client bundle 由 rc.5 的 client-hmr 每 0.5 秒轮询并热替换，改 `client.js` 通常不用重启；宿主半边 `index.js`、清单或配置改动后重启 DSH（或在插件页关再开）最稳。装好后核对：
+浏览器里的 client bundle 由 DSH 的 client-hmr 每 0.5 秒轮询并热替换，改 `client.js` 通常不用重启；宿主半边 `index.js`、清单或配置改动后重启 DSH（或在插件页关再开）最稳。装好后核对：
 
 - [ ] **设置 → 插件** 里能看到 `dsh-search-switch-dyb`，开关为启用，图标是放大镜；
 - [ ] **设置 → 搜索和布局 / Search & Layout** 出现独立分区，四个开关 + 「恢复默认」，拨动立即生效、刷新后仍保留；
@@ -105,7 +105,7 @@ node test-full.js     # 277 项
 - [ ] 输入框上沿出现把手，拖动改高度（最小三行、最大 500px），双击输入框折叠/展开，`Esc` 复位；
 - [ ] 搜索面板双击折叠到最小高度、再双击还原，把手双击同样切换；
 - [ ] 审批 / 提问 / 计划确认卡片的按钮组在左侧；
-- [ ] `@` 会话候选里，乱序或跳字查询能命中，并在描述前标「近似 ·」。
+- [ ] `Ctrl+Shift+F` 全局搜索：0.4 上走宿主会话全文索引（正文 / 思考 / 工具调用），0.3 上保留旧 `sessions.search`；没有索引时能退回标题匹配。
 
 只装好、测试全绿不等于真机观感通过；设置行排版、按钮间距、拖拽手感以真机为准。
 
@@ -120,8 +120,8 @@ git commit -m "…"
 git push
 ```
 
-- 功能改动落在 `0.2.3`（win / mac 兼容分支），两边各自拉取验证，通过后合入 `main` 发布；文档改动直接落 `main`，再同步到当前开发分支；
-- 改完 `package.json` 版本要同步 `README.md` / `PUBLISH.md` 里的版本描述（当前开发分支与 `main` 发布版本均为 `0.2.3`）；
+- 功能改动落在 `0.2.4`（win / mac 兼容分支），两边各自拉取验证，通过后合入 `main` 发布；文档改动直接落 `main`，再同步到当前开发分支；
+- 改完 `package.json` 版本要同步 `README.md` / `PUBLISH.md` 里的版本描述（当前开发分支为 `0.2.4`，`main` 发布版本为 `0.2.3`）；
 - 发布用 `scripts/publish.sh`（macOS/Linux）或 `scripts/publish.ps1`（Windows），先跑 `--dry-run`。
 
 ## 8. 不要做
@@ -135,7 +135,7 @@ git push
 
 ## 9. 本机特有的坑
 
-- **客户端代码热更新**：rc.5 的 client-hmr 每 0.5 秒轮询 `client.js`，已打开的页面会自动换新 bundle；页面没反应时再重启。宿主半边 `index.js` 不在轮询范围，改完重启 DSH（或插件页关再开）最稳。
+- **客户端代码热更新**：DSH 的 client-hmr 每 0.5 秒轮询 `client.js`，已打开的页面会自动换新 bundle；页面没反应时再重启。宿主半边 `index.js` 不在轮询范围，改完重启 DSH（或插件页关再开）最稳。
 - **npm 环境变量**：DSH agent shell 里的 `npm_config_allow_scripts=pnpm` 会阻断项目级安装，见第 5 节。
 - **registry**：本机默认 registry 是 `https://registry.npmjs.org/`；如果换到内网机器且默认源不可达，每条 npm 命令都显式带 `--registry`。
 - **路径空格**：仓库路径含空格时，`dsh plugin add "$PWD"`、`git clone` 的路径都要加引号；链接目标是绝对路径，别用 `~`。

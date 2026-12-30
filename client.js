@@ -1,15 +1,16 @@
 /**
- * dsh-search-switch-dyb — 一个插件，四个可单独开关的对话界面修正。
+ * dsh-search-switch-dyb — 一个插件，四个可单独开关的搜索与布局改进。
  *
- * 1. 搜索当前会话：会话头部放大镜 / Ctrl+F（macOS ⌘F），左上角落出搜索面板（可拖高度）。
- * 2. 模糊匹配：搜索面板与 @ 会话候选共用；搜索里字与字之间最多隔 5 个字符。
+ * 1. 搜索：Ctrl+F（macOS ⌘F）搜当前会话，Ctrl+Shift+F（⇧⌘F）搜全部会话；头部放大镜。
+ *    全局内容检索在 DSH 0.4 上走宿主的 sessions.searchStream，0.3 继续走 sessions.search。
+ * 2. 模糊匹配：搜索面板的近似命中；@ 会话候选由 DSH 原生处理。
  * 3. 拖动调整输入框高度：输入框上沿把手，最小三行、最大 500px；双击横条折叠/展开。
  * 4. 确认按钮靠左：审批 / 提问 / 计划确认卡片的操作按钮从右下角挪到左下角，避开右下角常出现的系统消息弹窗，避免误点。
  *
  * 设置：设置 → 独立分区「搜索和布局」（四个开关 + 恢复默认），存 localStorage
  * （key: dsh.conversation-toolkit:v1），改完立即生效、无需刷新。
  *
- * 四个功能彼此独立：关掉哪个就卸掉哪个的 DOM / CSS，不碰宿主代码。
+ * 开关彼此独立：关掉哪个就卸掉对应能力，不碰宿主代码。
  * 名字后缀 -dyb = 大尾巴（山东话读 yǐ bā），是作者的插件统一后缀。
  */
 window.__ModuleLoader__.load({
@@ -28,7 +29,7 @@ window.__ModuleLoader__.load({
 		/** Host loader entry id (see cordis.patch.yml) — also the host settings namespace. */
 		const ENTRY_ID = "search-switch-dyb";
 		const SETTINGS_KEY = "dsh.conversation-toolkit:v1";
-		/** 模块级翻译器：@ 候选的标记文案在 React 之外也要用。 */
+		/** 模块级翻译器：设置分区标题等 React 之外的文案也要用。 */
 		let translate = translator(null);
 
 		// ---------- 功能一：会话内查找 ----------
@@ -63,8 +64,10 @@ window.__ModuleLoader__.load({
 		];
 
 		// 全局搜索用到的宿主服务（apply 里注入；取不到时局部搜索照常工作）
-		/** (query, signal) => Promise<RemoteResult<{ items, hasMore }>> */
+		/** (query, signal) => Promise<RemoteResult<{ items, hasMore }>>；兼容 0.3 与 0.4 的搜索结果形状。 */
 		let sessionSearchService = null;
+		/** DSH 0.4 搜索流报告索引仍在建立时，有限次继续查询的间隔（ms）。 */
+		const SESSION_SEARCH_RETRY_MS = [250, 500, 1000, 2000];
 		/** ObservableSnapshot<SessionListState>，用来把 sessionId 换成会话标题 */
 		let sessionListSource = null;
 		/** (sessionId) => void，点全局结果后打开对应会话 */
@@ -454,7 +457,7 @@ window.__ModuleLoader__.load({
 			"settings.search": "搜索当前会话",
 			"settings.searchHint": "会话头部的放大镜按钮；Ctrl+F 搜本会话，Ctrl+Shift+F 搜全部会话",
 			"settings.fuzzy": "模糊匹配",
-			"settings.fuzzyHint": "会话内搜索与 @ 候选都支持乱序、多词匹配（精确命中优先）",
+			"settings.fuzzyHint": "会话内搜索支持乱序、多词匹配（精确命中优先）",
 			"settings.composerHeight": "拖动调整输入框高度",
 			"settings.composerHeightHint": "输入框上沿的把手，最小三行、最大 500px；双击横条折叠/展开",
 			"settings.actionsLeft": "确认按钮靠左",
@@ -492,7 +495,7 @@ window.__ModuleLoader__.load({
 			"global.error": "全局搜索失败",
 			"global.unavailable": "全局搜索不可用：宿主没有提供会话搜索服务。",
 			"global.disabled":
-				"这个 DSH 部署没有开启会话全文索引，目前只能按会话标题匹配。要搜消息内容，请在 profile 的 cordis.patch.yml 里把 session-query-sqlite 的 openAt 改成 first-search（见 README）。",
+				"这个 DSH 部署没有开启会话全文索引，目前只能按会话标题匹配。DSH 0.3 请检查 profile 的 cordis.patch.yml 中 session-query-sqlite 的 openAt 是否为 first-search；DSH 0.4 请检查会话搜索索引是否启用（见 README）。",
 			"global.titleNone": "没有标题匹配的会话。",
 			"global.titleTag": "标题匹配",
 			"count.none": "没有结果",
@@ -536,7 +539,7 @@ window.__ModuleLoader__.load({
 			"settings.search": "搜索当前会话",
 			"settings.searchHint": "会话头部的放大镜按钮；Ctrl+F 搜本会话，Ctrl+Shift+F 搜全部会话",
 			"settings.fuzzy": "模糊匹配",
-			"settings.fuzzyHint": "会话内搜索与 @ 候选都支持乱序、多词匹配（精确命中优先）",
+			"settings.fuzzyHint": "会话内搜索支持乱序、多词匹配（精确命中优先）",
 			"settings.composerHeight": "拖动调整输入框高度",
 			"settings.composerHeightHint": "输入框上沿的把手，最小三行、最大 500px；双击横条折叠/展开",
 			"settings.actionsLeft": "确认按钮靠左",
@@ -574,7 +577,7 @@ window.__ModuleLoader__.load({
 			"global.error": "全局搜索失败",
 			"global.unavailable": "全局搜索不可用：宿主没有提供会话搜索服务。",
 			"global.disabled":
-				"这个 DSH 部署没有开启会话全文索引，目前只能按会话标题匹配。要搜消息内容，请在 profile 的 cordis.patch.yml 里把 session-query-sqlite 的 openAt 改成 first-search（见 README）。",
+				"这个 DSH 部署没有开启会话全文索引，目前只能按会话标题匹配。DSH 0.3 请检查 profile 的 cordis.patch.yml 中 session-query-sqlite 的 openAt 是否为 first-search；DSH 0.4 请检查会话搜索索引是否启用（见 README）。",
 			"global.titleNone": "没有标题匹配的会话。",
 			"global.titleTag": "标题匹配",
 			"count.none": "没有结果",
@@ -619,7 +622,7 @@ window.__ModuleLoader__.load({
 			"settings.searchHint": "The magnifier in the session header; Ctrl+F for this chat, Ctrl+Shift+F for all chats",
 			"settings.fuzzy": "Fuzzy matching",
 			"settings.fuzzyHint":
-				"Both the in-conversation search and @ candidates match out of order and across words; exact hits come first",
+				"In-conversation search matches out of order and across words; exact hits come first",
 			"settings.composerHeight": "Drag to resize the composer",
 			"settings.composerHeightHint":
 				"Handle on the composer's top edge, from three lines up to 500px; double-click the composer to collapse/expand",
@@ -660,7 +663,7 @@ window.__ModuleLoader__.load({
 			"global.error": "Global search failed",
 			"global.unavailable": "Global search unavailable: the host exposes no session search.",
 			"global.disabled":
-				"This DSH deployment has the session full-text index disabled, so only chat titles can match. To search message content, set session-query-sqlite openAt to first-search in the profile's cordis.patch.yml (see README).",
+				"This DSH deployment has the session full-text index disabled, so only chat titles can match. On DSH 0.3, check that session-query-sqlite openAt is first-search in the profile's cordis.patch.yml; on DSH 0.4, check that the session search index is enabled (see README).",
 			"global.titleNone": "No chat titles match.",
 			"global.titleTag": "Title match",
 			"scope.label": "Search scope",
@@ -1941,12 +1944,13 @@ window.__ModuleLoader__.load({
 			return snapshot;
 		}
 
-		function sessionTitleOf(snapshot, id) {
+		function sessionTitleOf(snapshot, id, fallback) {
+			const fallbackText = typeof fallback === "string" && fallback !== "" ? fallback : String(id);
 			const rows = snapshot !== null && snapshot !== undefined ? snapshot.byId : undefined;
 			const row = rows !== undefined && rows !== null ? rows[id] : undefined;
-			if (row === null || row === undefined) return String(id);
+			if (row === null || row === undefined) return fallbackText;
 			const title = row.displayTitle !== undefined ? row.displayTitle : row.title;
-			return typeof title === "string" && title !== "" ? title : String(id);
+			return typeof title === "string" && title !== "" ? title : fallbackText;
 		}
 
 		/** 把一段文本里和查询相同的片段标成 <mark>（跟着大小写 / 整词 / 正则选项走）。 */
@@ -1969,6 +1973,101 @@ window.__ModuleLoader__.load({
 			return parts;
 		}
 
+		/** 等待下一轮索引补全查询；取消时提前结束。 */
+		function waitForSessionSearchRetry(ms, signal) {
+			if (signal !== undefined && signal !== null && signal.aborted === true) return Promise.resolve(false);
+			return new Promise((resolve) => {
+				let timer = 0;
+				const done = (proceed) => {
+					clearTimeout(timer);
+					if (
+						signal !== undefined &&
+						signal !== null &&
+						typeof signal.removeEventListener === "function"
+					) {
+						signal.removeEventListener("abort", onAbort);
+					}
+					resolve(proceed);
+				};
+				const onAbort = () => done(false);
+				timer = setTimeout(() => done(true), ms);
+				if (
+					signal !== undefined &&
+					signal !== null &&
+					typeof signal.addEventListener === "function"
+				) {
+					signal.addEventListener("abort", onAbort, { once: true });
+					if (signal.aborted === true) done(false);
+				}
+			});
+		}
+
+		/**
+		 * 把不同 DSH 版本的会话搜索统一成 (query, signal) => Promise<RemoteResult<{ items, hasMore }>>。
+		 * DSH 0.3 用旧的单次 sessions.search；DSH 0.4 用 sessions.searchStream，按帧收集到 done；
+		 * 索引仍在建立（done.complete=false 且 progress.state="indexing"）时有限次继续查询。
+		 */
+		function createSessionSearch(service) {
+			if (service === null || service === undefined) return null;
+			if (typeof service.searchStream === "function") {
+				return async (query, signal) => {
+					const found = new Map();
+					let hasMore = false;
+					let available = true;
+					let request = { query };
+					for (let round = 0; ; round += 1) {
+						let complete = true;
+						let indexing = false;
+						const frames = service.searchStream(request, signal);
+						for await (const frame of frames) {
+							if (frame === null || frame === undefined) continue;
+							if (frame.type === "matches") {
+								if (Array.isArray(frame.items)) {
+									for (const item of frame.items) {
+										if (item === null || item === undefined) continue;
+										const key =
+											item.sessionId !== undefined && item.sessionId !== null
+												? String(item.sessionId)
+												: item;
+										found.set(key, item);
+									}
+								}
+							} else if (frame.type === "done") {
+								hasMore = frame.hasMore === true;
+								if (frame.available === false) available = false;
+								complete = frame.complete !== false;
+								indexing =
+									!complete &&
+									(frame.progress === undefined ||
+										frame.progress === null ||
+										frame.progress.state === "indexing");
+							}
+						}
+						if (!available || complete || !indexing) break;
+						if (round >= SESSION_SEARCH_RETRY_MS.length) break;
+						const waited = await waitForSessionSearchRetry(SESSION_SEARCH_RETRY_MS[round], signal);
+						if (!waited) break;
+						request = { query, continuation: true };
+					}
+					if (!available) {
+						return {
+							ok: false,
+							error: {
+								code: "SESSION_SEARCH_DISABLED",
+								message:
+									"session search is disabled: this deployment has no session full-text index available",
+							},
+						};
+					}
+					return { ok: true, value: { items: [...found.values()], hasMore } };
+				};
+			}
+			if (typeof service.search === "function") {
+				return (query, signal) => service.search(query, signal);
+			}
+			return null;
+		}
+
 		/** 把宿主会话搜索的失败转成可读信息；部署把全文索引关掉时标记 disabled。 */
 		function describeSessionSearchError(error, t) {
 			const raw =
@@ -1977,7 +2076,7 @@ window.__ModuleLoader__.load({
 					: error === null || error === undefined
 						? ""
 						: String(error);
-			if (/search is disabled|SESSION_QUERY_SEARCH_DISABLED|openAt/i.test(raw)) {
+			if (/search is disabled|SESSION_QUERY_SEARCH_DISABLED|SESSION_SEARCH_DISABLED|openAt/i.test(raw)) {
 				return { disabled: true, message: t("global.disabled") };
 			}
 			return { disabled: false, message: raw !== "" ? raw : t("global.error") };
@@ -2598,7 +2697,7 @@ window.__ModuleLoader__.load({
 						h(
 							"span",
 							{ className: "ctk-tag tone-session", key: "session" },
-							sessionTitleOf(sessionsState, item.sessionId),
+							sessionTitleOf(sessionsState, item.sessionId, item.title),
 						),
 						withTag ? h("span", { className: "ctk-tag", key: "kind" }, t("global.titleTag")) : null,
 					),
@@ -2748,7 +2847,7 @@ window.__ModuleLoader__.load({
 								h(
 									"span",
 									{ className: "ctk-tag tone-session", key: "session" },
-									sessionTitleOf(sessionsState, item.sessionId),
+									sessionTitleOf(sessionsState, item.sessionId, item.title),
 								),
 							),
 							h("span", { className: "ctk-snippet" }, ...markQuery(item.snippet, query, flags)),
@@ -3454,17 +3553,6 @@ window.__ModuleLoader__.load({
 			});
 		}
 
-		// ============================================================
-		// 功能四：@ 候选的模糊匹配
-		//
-		// 宿主的文件候选本来就走子序列打分（scoreCandidate），但 `@` 里的
-		// **会话候选**只做逐字段 includes（listCandidates），所以乱序、多词、
-		// 轻微拼错都搜不到。这里包一层宿主的 `@` 源（trigger "@"、name
-		// "reference"）的 candidates：开关打开时，额外用空查询把整份会话池拿
-		// 回来，自己做子序列 + 多词打分再合并；关掉就原样返回宿主结果。
-		// ============================================================
-		const FUZZY_MAX_EXTRAS = 50;
-
 		/** 子序列 + 子串打分；returns 0 when the needle is absent. */
 		function fuzzyScore(text, needles) {
 			const haystack = String(text).toLowerCase();
@@ -3490,104 +3578,6 @@ window.__ModuleLoader__.load({
 				total += score;
 			}
 			return total;
-		}
-
-		function rowScore(row, needles) {
-			const nameScore = fuzzyScore(row.name ?? "", needles);
-			if (nameScore > 0) return nameScore;
-			const descriptionScore = fuzzyScore(row.description ?? "", needles);
-			return descriptionScore === 0 ? 0 : descriptionScore / 4;
-		}
-
-		function isSessionRow(row) {
-			return row !== null && typeof row === "object" && row.icon === "session";
-		}
-
-		/**
-		 * 合并宿主结果：文件行原样保留，会话行 = 宿主命中 + 模糊补上的。
-		 * @param original - 宿主 `@` 源的 candidates。
-		 * @param session - 会话投影。
-		 * @param request - 宿主候选请求（query/quoted/drilled/position/signal）。
-		 */
-		async function mergedCandidates(original, session, request) {
-			const trimmed = String(request.query ?? "").trim();
-			if (!getSettings().fuzzy || trimmed === "") return original(session, request);
-			const needles = trimmed.toLowerCase().split(/\s+/).filter(Boolean);
-			let exact;
-			let pool;
-			try {
-				[exact, pool] = await Promise.all([
-					original(session, request),
-					original(session, { ...request, query: "" }),
-				]);
-			} catch (error) {
-				const fallback = await original(session, request).catch(() => []);
-				return Array.isArray(fallback) ? fallback : [];
-			}
-			if (request.signal !== undefined && request.signal.aborted === true) return exact;
-			const exactRows = Array.isArray(exact) ? exact : [];
-			const poolRows = Array.isArray(pool) ? pool : [];
-			const exactSessions = exactRows.filter(isSessionRow);
-			const exactValues = new Set(exactSessions.map((row) => row.value));
-			const extras = [];
-			for (const row of poolRows) {
-				if (!isSessionRow(row)) continue;
-				if (exactValues.has(row.value)) continue;
-				const score = rowScore(row, needles);
-				if (score > 0) extras.push({ row, score });
-			}
-			if (extras.length === 0) return exact;
-			extras.sort((left, right) => right.score - left.score);
-			const added = extras.slice(0, FUZZY_MAX_EXTRAS).map((entry) => ({
-				...entry.row,
-				// 让用户看得出这一条是插件补的模糊命中
-				description:
-					typeof entry.row.description === "string" && entry.row.description !== ""
-						? translate("fuzzyTag") + " · " + entry.row.description
-						: translate("fuzzyTag"),
-			}));
-
-			// 按 section 归组，保持「子智能体 → 会话」的原始顺序。
-			const order = [];
-			const grouped = new Map();
-			const push = (row) => {
-				const key = typeof row.section === "string" ? row.section : "";
-				if (!grouped.has(key)) {
-					grouped.set(key, []);
-					order.push(key);
-				}
-				grouped.get(key).push(row);
-			};
-			for (const row of exactSessions) push(row);
-			for (const row of added) push(row);
-			for (const row of poolRows) {
-				if (!isSessionRow(row)) continue;
-				const key = typeof row.section === "string" ? row.section : "";
-				if (!order.includes(key)) {
-					grouped.set(key, []);
-					order.push(key);
-				}
-			}
-			const mergedSessions = [];
-			for (const key of order) mergedSessions.push(...(grouped.get(key) ?? []));
-
-			return [...exactRows.filter((row) => !isSessionRow(row)), ...mergedSessions];
-		}
-
-		/** 包住宿主的 `@` 源；已经包过就跳过（重复注册/热重载安全）。 */
-		function wrapReferenceSource(source) {
-			if (source === null || typeof source !== "object") return null;
-			if (typeof source.candidates !== "function") return null;
-			if (source.candidates.__ctkFuzzy === true) return null;
-			const original = source.candidates;
-			const wrapped = function candidates(session, request) {
-				return mergedCandidates(original.bind(source), session, request);
-			};
-			wrapped.__ctkFuzzy = true;
-			source.candidates = wrapped;
-			return () => {
-				if (source.candidates === wrapped) source.candidates = original;
-			};
 		}
 
 		// ============================================================
@@ -4055,7 +4045,7 @@ window.__ModuleLoader__.load({
 		function apply(ctx) {
 			let mounted = 0;
 
-			// @ 候选的标记文案在 React 之外也要用
+			// 设置分区标题等文案在 React 之外也要用
 			const locale = ctx.locale;
 			translate = translator(
 				locale !== undefined && locale !== null && typeof locale.bind === "function" ? locale.bind(NS) : null,
@@ -4171,7 +4161,7 @@ window.__ModuleLoader__.load({
 				scope.effect(() => {
 					const service = scope.sessions;
 					if (service === undefined || service === null) return undefined;
-					sessionSearchService = (query, signal) => service.search(query, signal);
+					sessionSearchService = createSessionSearch(service);
 					sessionListSource = service.list !== undefined ? service.list : null;
 					// 当前会话的整段事件窗口：搜索时不用只扫已渲染的 DOM
 					sessionEventReader = (sessionId) => {
@@ -4222,39 +4212,6 @@ window.__ModuleLoader__.load({
 						sessionOpener = null;
 					};
 				}, "search-switch: open session");
-			});
-
-			// 功能四：包住宿主 `@` 源的候选，让会话候选也吃模糊匹配
-			ctx.inject(["inputTriggers"], (scope) => {
-				scope.effect(() => {
-					const service = scope.inputTriggers;
-					if (service === undefined || service === null) return undefined;
-					const disposers = new Set();
-					const adopt = (source) => {
-						if (source === null || typeof source !== "object") return;
-						if (source.trigger !== "@" || source.name !== "reference") return;
-						const dispose = wrapReferenceSource(source);
-						if (dispose !== null) disposers.add(dispose);
-					};
-					const live = service.live;
-					const sources =
-						live !== null && live !== undefined && Array.isArray(live.sources) ? live.sources : null;
-					if (sources !== null) for (const source of [...sources]) adopt(source);
-					let previousRegister = null;
-					if (typeof service.registerSource === "function") {
-						previousRegister = service.registerSource;
-						service.registerSource = function registerSource(source) {
-							const dispose = previousRegister.call(service, source);
-							adopt(source);
-							return dispose;
-						};
-					}
-					return () => {
-						if (previousRegister !== null) service.registerSource = previousRegister;
-						for (const dispose of [...disposers]) dispose();
-						disposers.clear();
-					};
-				}, "search-switch: fuzzy @ candidates");
 			});
 
 			ctx.slots.inject("conversation.session.header.utilities", () =>

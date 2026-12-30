@@ -1,8 +1,8 @@
 /**
- * jsdom 测试：dsh-search-switch-dyb —— 一个包、四个开关、四个功能。
+ * jsdom 测试：dsh-search-switch-dyb —— 一个包、四个开关、搜索与布局功能。
  * 覆盖：模块形状 / 三个槽位注册 / 四个样式片段 / 设置行四个开关 /
  * 开关对功能的影响（样式段装卸、把手消失、放大镜消失、Ctrl+F 让给浏览器）/
- * 搜索命中与噪声过滤 / 折叠展开 / 面板高度拖动与记忆。
+ * 搜索命中与噪声过滤 / 折叠展开 / 面板高度拖动与记忆 / DSH 0.4 searchStream 适配。
  *
  * 首次运行前在仓库根目录：
  *   node scripts/dev-link.mjs
@@ -154,35 +154,115 @@ const primitives = {
 
 	const dictionaries = {};
 	const slots = {};
-	// 假宿主 `@` 源：只有 name 子串匹配（模拟 listCandidates 的 includes）
-	const hostSessions = [
-		{ name: "dsh-search-switch-dyb 发布讨论", section: "会话", icon: "session", value: "s1" },
-		{ name: "会话内查找插件", section: "会话", icon: "session", value: "s2" },
-		{ name: "输入框高度调整", section: "会话", icon: "session", value: "s3" },
-	];
-	const hostFiles = [{ name: "src/", section: "文件", icon: "folder", value: "f1" }];
-	const referenceSource = {
-		trigger: "@",
-		name: "reference",
-		async candidates(_session, request) {
-			const query = String(request.query ?? "").toLowerCase();
-			const hits = hostSessions.filter((row) => query === "" || row.name.toLowerCase().includes(query));
-			return [...hostFiles, ...hits];
+	// 假会话服务：DSH 0.4 的 searchStream 优先；同时留一个旧 search 探针，确认新接口存在时不会回退。
+	const openedSessions = [];
+	const streamRequests = [];
+	let streamDisabled = false;
+	let streamIndexing = false;
+	let legacySearchCalled = false;
+	const sessionRows = {
+		ids: ["session-1", "session-2"],
+		byId: {
+			"session-1": { displayTitle: "当前会话（测试）", cwd: "C:\\current", updatedAt: 1 },
+			"session-2": { displayTitle: "另一个会话：发布记录", cwd: "C:\\other", updatedAt: 2 },
+		},
+		phase: "ready",
+		projectionsBySession: {},
+	};
+	const sessionsFake = {
+		list: {
+			getSnapshot: () => sessionRows,
+			subscribe: () => () => {},
+		},
+		searchStream(request, signal) {
+			streamRequests.push({ request, signal });
+			return (async function* () {
+				if (streamDisabled) {
+					yield { type: "done", hasMore: false, available: false, complete: true };
+					return;
+				}
+				if (streamIndexing) {
+					if (request.continuation === true) {
+						yield {
+							type: "matches",
+							items: [
+								{
+									sessionId: "session-3",
+									title: "补全后才出现的会话",
+									field: "prompt",
+									snippet: "索引补全词在补全后才出现",
+									highlights: [],
+								},
+							],
+						};
+						yield {
+							type: "done",
+							hasMore: false,
+							available: true,
+							complete: true,
+							progress: { state: "done" },
+						};
+					} else {
+						yield {
+							type: "matches",
+							items: [
+								{
+									sessionId: "session-2",
+									title: "另一个会话：发布记录",
+									field: "prompt",
+									snippet: "索引补全词先出现一部分",
+									highlights: [],
+								},
+							],
+						};
+						yield {
+							type: "done",
+							hasMore: false,
+							available: true,
+							complete: false,
+							progress: { state: "indexing" },
+						};
+					}
+					return;
+				}
+				yield {
+					type: "matches",
+					items: [
+						{
+							sessionId: "session-2",
+							title: "另一个会话：发布记录",
+							field: "prompt",
+							snippet: "这里是只有正文里才有的词",
+							highlights: [],
+						},
+					],
+				};
+				yield { type: "done", hasMore: true, available: true, complete: true };
+			})();
+		},
+		search() {
+			legacySearchCalled = true;
+			throw new Error("legacy sessions.search should not be used when searchStream exists");
+		},
+		binding() {
+			return undefined;
 		},
 	};
-	const inputTriggers = {
-		live: { sources: [referenceSource], controllers: { values: new Map() } },
-		registerSource(source) {
-			inputTriggers.live.sources.push(source);
-			return () => {};
+	const uiWorkspaceFake = {
+		openSession(sessionId) {
+			openedSessions.push(sessionId);
 		},
 	};
 	const ctx = {
 		inject(deps, callback) {
-			const scope = { inputTriggers, effect: (fn) => {
-				const disposer = fn();
-				return typeof disposer === "function" ? disposer : () => {};
-			} };
+			const scope = {
+				sessions: sessionsFake,
+				uiWorkspace: uiWorkspaceFake,
+				effect: (fn) => {
+					const disposer = fn();
+					return typeof disposer === "function" ? disposer : () => {};
+				},
+			};
 			return callback(scope);
 		},
 		effect(fn) {
@@ -303,6 +383,7 @@ const primitives = {
 		React.createElement(HeaderComponent, {
 			t,
 			...headerInject,
+			sessionId: "session-1",
 			inputActions,
 			trackPresence: (on) => {
 				presence += on ? 1 : -1;
@@ -465,55 +546,120 @@ const primitives = {
 	await tick(60);
 	check("ctrl+f opens panel again", ctrlF.defaultPrevented && document.querySelector(".ctk-panel") !== null);
 
-	console.log("# fuzzy @ candidates");
-	const ask = async (query) => {
-		const rows = await referenceSource.candidates({ sessionId: "s" }, {
-			query,
-			quoted: false,
-			drilled: false,
-			position: "inline",
-			signal: new AbortController().signal,
+	const localInputBeforeGlobal = document.querySelector("body > .ctk-panel .ctk-input");
+	localInputBeforeGlobal.dispatchEvent(
+		new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+	);
+	await tick(60);
+	check("local panel closed before global search", document.querySelector("body > .ctk-panel") === null);
+
+	console.log("# global search: DSH 0.4 searchStream");
+	const openGlobal = () => {
+		const event = new window.KeyboardEvent("keydown", {
+			key: "f",
+			ctrlKey: true,
+			shiftKey: true,
+			bubbles: true,
+			cancelable: true,
 		});
-		return rows.map((row) => row.value);
+		window.dispatchEvent(event);
+		return event;
 	};
-	check("reference source wrapped", referenceSource.candidates.__ctkFuzzy === true);
-	let got = await ask("swtch");
-	check("fuzzy finds session by subsequence", got.includes("s1"), got.join(","));
-	const rawFuzzy = await referenceSource.candidates({ sessionId: "s" }, {
-		query: "swtch",
-		quoted: false,
-		drilled: false,
-		position: "inline",
-		signal: new AbortController().signal,
-	});
-	const markedRow = rawFuzzy.find((row) => row.value === "s1");
+	const openGlobalEvent = openGlobal();
+	await tick(80);
+	const streamPanel = document.querySelector("body > .ctk-panel");
 	check(
-		"fuzzy extras are marked as near matches",
-		typeof markedRow?.description === "string" && markedRow.description.startsWith("近似"),
-		markedRow?.description,
+		"ctrl+shift+f opens the global panel",
+		openGlobalEvent.defaultPrevented && streamPanel !== null,
 	);
-	check("file rows survive", got.includes("f1"), got.join(","));
-	check("unrelated sessions stay out", !got.includes("s2") && !got.includes("s3"), got.join(","));
-
-	got = await ask("查找 插件");
-	check("multi-word query matches", got.includes("s2"), got.join(","));
-
-	got = await ask("高度");
-	check("substring hit still first", got[1] === "s3", got.join(","));
-
-	switchOf(1).dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+	const streamInput = streamPanel.querySelector(".ctk-input");
+	setter.call(streamInput, "只有正文");
+	streamInput.dispatchEvent(new window.Event("input", { bubbles: true }));
+	await tick(450);
+	check(
+		"searchStream request carries the query",
+		streamRequests.length === 1 && streamRequests[0].request.query === "只有正文",
+		JSON.stringify(streamRequests.map((call) => call.request)),
+	);
+	check("legacy sessions.search is not used when streaming exists", legacySearchCalled === false);
+	const streamRow = streamPanel.querySelector(".ctk-row");
+	check(
+		"stream result shows session title and snippet",
+		streamRow !== null &&
+			streamRow.textContent.includes("另一个会话：发布记录") &&
+			streamRow.textContent.includes("这里是只有正文里才有的词"),
+		streamRow && streamRow.textContent,
+	);
+	check("stream hasMore hint", streamPanel.textContent.includes("还有更多结果"));
+	streamRow.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
 	await tick(60);
 	check(
-		"fuzzy switch persisted off",
-		JSON.parse(window.localStorage.getItem("dsh.conversation-toolkit:v1")).fuzzy === false,
+		"stream result opens the session",
+		openedSessions.length === 1 && openedSessions[0] === "session-2",
+		JSON.stringify(openedSessions),
 	);
-	got = await ask("swtch");
-	check("switch off returns host result only", !got.includes("s1"), got.join(","));
 
-	switchOf(1).dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+	streamDisabled = true;
+	openGlobal();
+	await tick(80);
+	const unavailablePanel = document.querySelector("body > .ctk-panel");
+	const unavailableInput = unavailablePanel.querySelector(".ctk-input");
+	setter.call(unavailableInput, "另一个会话");
+	unavailableInput.dispatchEvent(new window.Event("input", { bubbles: true }));
+	await tick(450);
+	check(
+		"unavailable stream shows title fallback notice",
+		unavailablePanel.querySelector(".ctk-notice")?.textContent.includes("没有开启会话全文索引") === true,
+		unavailablePanel.textContent.slice(0, 160),
+	);
+	const fallbackRow = unavailablePanel.querySelector(".ctk-row");
+	check(
+		"unavailable stream falls back to local title match",
+		fallbackRow !== null && fallbackRow.textContent.includes("另一个会话"),
+		fallbackRow && fallbackRow.textContent,
+	);
+	unavailableInput.dispatchEvent(
+		new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+	);
 	await tick(60);
-	got = await ask("swtch");
-	check("switch back on restores fuzzy", got.includes("s1"), got.join(","));
+	check("unavailable panel closed", document.querySelector("body > .ctk-panel") === null);
+	streamDisabled = false;
+
+	console.log("# global search: indexing retry and native title fallback");
+	streamIndexing = true;
+	const indexingRequestsBefore = streamRequests.length;
+	openGlobal();
+	await tick(80);
+	const indexingPanel = document.querySelector("body > .ctk-panel");
+	const indexingInput = indexingPanel.querySelector(".ctk-input");
+	setter.call(indexingInput, "索引补全词");
+	indexingInput.dispatchEvent(new window.Event("input", { bubbles: true }));
+	await tick(850);
+	const indexingRequests = streamRequests.slice(indexingRequestsBefore);
+	check(
+		"incomplete index is retried with continuation",
+		indexingRequests.length >= 2 &&
+			indexingRequests[indexingRequests.length - 1].request.continuation === true,
+		JSON.stringify(indexingRequests.map((call) => call.request)),
+	);
+	const indexingRows = Array.from(indexingPanel.querySelectorAll(".ctk-row")).map((row) => row.textContent);
+	check(
+		"retried stream merges both rounds",
+		indexingRows.some((text) => text.includes("另一个会话：发布记录")) &&
+			indexingRows.some((text) => text.includes("索引补全词在补全后才出现")),
+		indexingRows.join(" | "),
+	);
+	check(
+		"native title fills a session missing from the list snapshot",
+		indexingRows.some((text) => text.includes("补全后才出现的会话")),
+		indexingRows.join(" | "),
+	);
+	indexingInput.dispatchEvent(
+		new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+	);
+	await tick(60);
+	check("indexing panel closed", document.querySelector("body > .ctk-panel") === null);
+	streamIndexing = false;
 
 	console.log("# reset to defaults");
 	switchOf(0).dispatchEvent(new window.MouseEvent("click", { bubbles: true }));

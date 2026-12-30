@@ -3,8 +3,7 @@
  *
  * 覆盖：包元数据 / 模块注册 / 三个槽位 / 四个开关与恢复默认 / 宿主配置读写与旧键迁移 /
  * 搜索（精确、多词、5 字间隔边界、节点级结果、噪声过滤、高亮数量）/ 历史翻页 /
- * 面板拖拽与键盘 / @ 模糊（子序列、多词、排序、去重、近似标记、文件行保留、开关）/
- * 规模与耗时粗测。
+ * 面板拖拽与键盘 / DSH 0.3 旧搜索接口与标题回退 / 规模与耗时粗测。
  *
  * 运行（jsdom）：先在 test/ 安装依赖（见 test-toolkit.js 头部），再执行
  *   node test/test-full.js（在仓库根目录或 test/ 均可）
@@ -291,29 +290,6 @@ async function runDomSuite() {
 		describe: () => describeFace,
 	};
 
-	// 假 @ 源
-	const hostSessions = [
-		{ name: "dsh-search-switch-dyb 发布讨论", section: "会话", icon: "session", value: "s1", description: "3 天前" },
-		{ name: "会话内查找插件", section: "会话", icon: "session", value: "s2", description: "1 小时前" },
-		{ name: "输入框高度调整", section: "会话", icon: "session", value: "s3", description: "昨天" },
-	];
-	const hostFiles = [{ name: "src/", section: "文件", icon: "folder", value: "f1" }];
-	const referenceSource = {
-		trigger: "@",
-		name: "reference",
-		async candidates(_session, request) {
-			const query = String(request.query ?? "").toLowerCase();
-			const hits = hostSessions.filter((row) => query === "" || row.name.toLowerCase().includes(query));
-			return [...hostFiles, ...hits];
-		},
-	};
-	const inputTriggers = {
-		live: { sources: [referenceSource], controllers: { values: new Map() } },
-		registerSource() {
-			return () => {};
-		},
-	};
-
 	console.log("# B. 模块与槽位");
 	let captured = null;
 	window.__ModuleLoader__ = { load: (registration) => (captured = registration) };
@@ -399,7 +375,6 @@ async function runDomSuite() {
 	const ctx = {
 		inject(deps, callback) {
 			return callback({
-				inputTriggers,
 				configForms,
 				sessions: sessionsFake,
 				uiWorkspace: uiWorkspaceFake,
@@ -869,40 +844,21 @@ async function runDomSuite() {
 	await tick(80);
 	check("actions on restores styles", parts().includes("actions"), parts().join(","));
 
-	console.log("# L. @ 模糊");
-	const ask = async (query) => {
-		const list = await referenceSource.candidates(
-			{ sessionId: "s" },
-			{ query, quoted: false, drilled: false, position: "inline", signal: new AbortController().signal },
-		);
-		return list;
-	};
-	check("reference source wrapped", referenceSource.candidates.__ctkFuzzy === true);
-	let caught = await ask("swtch");
-	check("subsequence hits session", caught.some((row) => row.value === "s1"), caught.map((row) => row.value).join(","));
-	check("file rows survive", caught.some((row) => row.value === "f1"));
-	check("unrelated session excluded", !caught.some((row) => row.value === "s2"));
-	const marked = caught.find((row) => row.value === "s1");
+	console.log("# L. 模糊匹配开关");
+	switches()[1].dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+	await tick(80);
 	check(
-		"near row description marked",
-		typeof marked?.description === "string" && marked.description.startsWith("近似"),
-		marked?.description,
+		"fuzzy switch writes false to host config",
+		hostWrites.some(([key, value]) => key === "fuzzy" && value === false),
+		JSON.stringify(hostWrites.slice(-6)),
 	);
-	caught = await ask("查找 插件");
-	check("multi-word hits session", caught.some((row) => row.value === "s2"));
-	caught = await ask("高度");
-	check("substring hit ranks first among sessions", caught.filter((row) => row.icon === "session")[0]?.value === "s3", caught.map((row) => row.value).join(","));
-	const before = caught.length;
-	caught = await ask("高度");
-	check("dedupe across calls", caught.length === before);
 	switches()[1].dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
 	await tick(80);
-	caught = await ask("swtch");
-	check("switch off returns host-only rows", !caught.some((row) => row.value === "s1"), caught.map((row) => row.value).join(","));
-	switches()[1].dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
-	await tick(80);
-	caught = await ask("swtch");
-	check("switch on restores fuzzy", caught.some((row) => row.value === "s1"));
+	check(
+		"fuzzy switch writes true back",
+		hostWrites.some(([key, value]) => key === "fuzzy" && value === true),
+		JSON.stringify(hostWrites.slice(-6)),
+	);
 
 	console.log("# M. 宿主配置写入");
 	check(
@@ -974,7 +930,7 @@ async function runDomSuite() {
 	});
 	const slots2 = {};
 	plugin2.apply({
-		inject: (_deps, callback) => callback({ inputTriggers, effect: (fn) => fn() }),
+		inject: (_deps, callback) => callback({ effect: (fn) => fn() }),
 		effect: (fn) => fn(),
 		locale: { register: () => () => {}, bind: () => () => "" },
 		slots: {
