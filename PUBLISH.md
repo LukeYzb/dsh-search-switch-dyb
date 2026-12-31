@@ -4,7 +4,9 @@
 
 > 本手册默认 Windows / PowerShell。macOS 设备的接入、测试与发布等价命令见 [NEW-DEVICE.md](./NEW-DEVICE.md)，脚本用 `scripts/publish.sh`。
 
-**当前发布状态（2026-12-31 更新）**：**`dsh-search-switch-dyb@0.2.4` 已发布到 npm**（`registry.npmjs.org`，`latest`；npm 上 `0.2.3` 及更早版本保留）；公开 GitHub 仓库 `https://github.com/LukeYzb/dsh-search-switch-dyb`；`main` 与 `0.2.4` 同一提交；`0.2.3`、`0.2.2`、`0.2.1` 保留为历史分支；`0.2.5` 为当前开发分支（自动化测试 87 + 274 通过）；0.2.4 发布前通过 85 + 272 项测试与 `npm pack --dry-run`；DSH 0.4 真机验证仍待补。0.2.4 接入 DSH 0.4 的 `sessions.searchStream`（0.3 保留旧 `sessions.search`），移除 `@` 候选模糊包装，搜索范围改为「会话目录 / 会话内容」两个独立开关，并调淡搜索范围按钮底色。
+**当前发布状态（2026-12-31 更新）**：**`dsh-search-switch-dyb@0.2.5` 已发布到 npm**（`registry.npmjs.org`，`latest`；npm 上 `0.2.4` 及更早版本保留）；公开 GitHub 仓库 `https://github.com/LukeYzb/dsh-search-switch-dyb`；`main` 与 `0.2.5` 同一提交；`0.2.4`、`0.2.3`、`0.2.2`、`0.2.1` 保留为历史分支；0.2.5 发布前通过 87 + 274 项测试与 `npm pack --dry-run`；macOS 验证通过（审批卡按钮靠左修复）；DSH 0.4 真机验证仍待补。0.2.5 修复审批卡按钮靠左（覆盖 `.actions` 的 margin-left/order，「记住选择」变体也生效）。
+
+**历史发布状态（2026-12-31）**：**`dsh-search-switch-dyb@0.2.4` 已发布到 npm**（`registry.npmjs.org`，`latest`；npm 上 `0.2.3` 及更早版本保留）；公开 GitHub 仓库 `https://github.com/LukeYzb/dsh-search-switch-dyb`；`main` 与 `0.2.4` 同一提交；`0.2.3`、`0.2.2`、`0.2.1` 保留为历史分支；`0.2.5` 为当前开发分支（自动化测试 87 + 274 通过）；0.2.4 发布前通过 85 + 272 项测试与 `npm pack --dry-run`；DSH 0.4 真机验证仍待补。0.2.4 接入 DSH 0.4 的 `sessions.searchStream`（0.3 保留旧 `sessions.search`），移除 `@` 候选模糊包装，搜索范围改为「会话目录 / 会话内容」两个独立开关，并调淡搜索范围按钮底色。
 
 **历史发布状态（2026-12-30）**：**`dsh-search-switch-dyb@0.2.3` 已发布到 npm**（`registry.npmjs.org`，`latest`；npm 上 `0.2.2`、`0.2.1`、`0.2.0`、`0.1.0` 版本保留）；公开 GitHub 仓库 `https://github.com/LukeYzb/dsh-search-switch-dyb`（`dsh-plugin` topic 已加）；`main` 与 `0.2.3` 同一提交；`0.2.4` 为当前开发分支，`0.2.2`、`0.2.1` 保留为历史分支；0.2.3 发布前通过 81 + 277 项测试与 `npm pack --dry-run`；手动验收通过（0.2.3：Windows 2026-12-28，DSH Desktop 0.15.1 / 核心 0.2.3-alpha.4；0.2.2：Windows 2026-12-25 含 Ctrl+点击引用、macOS 2026-12-25；0.2.1：macOS 2026-12-24；0.2.0：macOS 2026-12-17，DSH Desktop 0.15.0 / 核心 0.2.3-alpha.3）。0.2.2 新增输入框引用快速搜索（Ctrl/Cmd+点击引用文本，替换搜索框内容并搜索当前会话）；0.2.1 新增整段对话搜索（事件窗口：正文 / 推理 / 工具调用与参数 / 工具结果 / 注入上下文）、来源角色筛选、按轮分组、`Ctrl+F` / `Ctrl+Shift+F` 开关、全局结果键盘导航，并修复轮次编号、第 21 条起结果锚点、分组顺序与 DOM 回退工具调用筛选。0.2.0 的搜索范围 / 大小写 / 整词 / 正则 / 最近搜索与干净 profile 的 tarball 安装、`--dump-config`、宿主模块 import / 卸载验证记录保留。**收录与文案**：`awesome-dsh-plugin` 收录 PR #24227 已于 2026-12-18 合并（条目上线）；2026-12-22 宣传语/描述更新 PR #25390 已合并；2026-12-25 市场条目描述更新（加入引用快速搜索）PR #26484 已合并；README / GitHub About / package.json / locale 同步；截图未改动（沿用 0.2.1 的 6 张）。DSH Market 条目已收录，0.2.3 版本通过 npm 自动映射，无需重复提条目 PR。0.2.3 已发布（基于 0.2.2），修复 DSH 0.2.3-alpha.4 的会话流 DOM 锚点（`assistant-step` / `tool-call` / `context` 与 `data-disclosure-row`），新增 7 项测试至 81 + 263，macOS live 验证通过；2026-12-28 跨文本节点锚点修复再增 8 项至 81 + 271（自动化通过，界面已于 2026-12-28 在 DSH Desktop 0.15.1 / 核心 0.2.3-alpha.4 上复验通过），折叠推理展开修复再增 6 项至 81 + 277（自动化通过，界面已于 2026-12-28 在 DSH Desktop 0.15.1 / 核心 0.2.3-alpha.4 上复验通过）。0.2.4 开发分支已创建（基于 0.2.3）：全局内容搜索接入 DSH 0.4 的 `sessions.searchStream`，DSH 0.3 保留旧的 `sessions.search`；移除 `@` 候选模糊包装；自动化测试 85 + 272 通过；DSH 0.4 真机待验证。
 
@@ -19,7 +21,7 @@
 
 ## 0. 代码仓库（已完成）
 
-仓库已建好：`https://github.com/LukeYzb/dsh-search-switch-dyb`（公开 GitHub 仓库；默认分支 `main` 是发布分支，当前发布 0.2.4；`0.2.4` 与 `main` 同一发布内容；`0.2.5` 是当前 win / mac 兼容开发分支；`0.2.3` 是上一版开发分支（已发布）；`0.2.2` 保留为更早的开发分支；更早的开发分支历史提交保留在 `main` 中）。`package.json` 的 `homepage` / `repository` / `bugs` 已指向它，`LICENSE` 署名是 `yuzhibin`。旧 CodeHub 仓库（`dsh-conversation-toolkit-dyb`）只作内部备份。
+仓库已建好：`https://github.com/LukeYzb/dsh-search-switch-dyb`（公开 GitHub 仓库；默认分支 `main` 是发布分支，当前发布 0.2.5；`0.2.5` 与 `main` 同一发布内容；`0.2.4` 是上一版开发分支（已发布）；`0.2.3` 是更早的开发分支（已发布）；`0.2.2` 保留为更早的开发分支；更早的开发分支历史提交保留在 `main` 中）。`package.json` 的 `homepage` / `repository` / `bugs` 已指向它，`LICENSE` 署名是 `yuzhibin`。旧 CodeHub 仓库（`dsh-conversation-toolkit-dyb`）只作内部备份。
 
 发布包一律从 `main` 分支打包；设备分支功能成熟后合入 `main`，合入即视为可发布。
 
@@ -105,7 +107,7 @@ scripts/publish.sh
 
 GitHub 公开仓库：`https://github.com/LukeYzb/dsh-search-switch-dyb`。
 
-`main` 是默认分支兼发布分支；当前 `main` 与 `0.2.4` 为同一发布内容（见第 0 节）。**收录前提**：仓库公开、创建满 1 天、带 `dsh-plugin` topic、有 `dsh.bundle`（已满足；topic 在 GitHub 仓库 Settings → Topics 里加）。
+`main` 是默认分支兼发布分支；当前 `main` 与 `0.2.5` 为同一发布内容（见第 0 节）。**收录前提**：仓库公开、创建满 1 天、带 `dsh-plugin` topic、有 `dsh.bundle`（已满足；topic 在 GitHub 仓库 Settings → Topics 里加）。
 
 ```powershell
 git remote add github https://github.com/LukeYzb/dsh-search-switch-dyb.git
@@ -151,7 +153,7 @@ macOS / Linux 同一条命令（shell 里直接跑即可）。
 
 ## 6. 版本与兼容
 
-- 版本策略：npm 最新已发 **`0.2.4`**（`0.2.3`、`0.2.2`、`0.2.1`、`0.2.0`、`0.1.0` 保留）；`main` 与 `0.2.4` 为当前发布内容，`0.2.5` 是当前开发分支（未发布）；之后只修 bug → 补丁号，加功能 → 次版本号。
+- 版本策略：npm 最新已发 **`0.2.5`**（`0.2.4`、`0.2.3`、`0.2.2`、`0.2.1`、`0.2.0`、`0.1.0` 保留）；`main` 与 `0.2.5` 为当前发布内容；之后只修 bug → 补丁号，加功能 → 次版本号。
 - `engines.dsh` 写的是 `>=0.3.0-rc.2 <0.5.0-0`，同时支持 DSH 0.3 和 0.4：0.3 走 `ctx.sessions.search`，0.4 走 `sessions.searchStream`；0.4 还须补实机验证。DSH 0.2.x 留在 `0.2.3`。
 - 依赖的宿主侧稳定面：`data-*` 属性、CSS 变量、四个 slot（`conversation.session.header.utilities` / `conversation.input.overlay` / `settings.section` / `settings.section.icon`）；全局搜索在 0.3 用 `ctx.sessions.search`、在 0.4 用 `sessions.searchStream`；操控开关中心用 `configForms` 服务（读写其他插件的 Config）。宿主改这些名字会直接让对应功能消失，但不会崩，属于可预期降级。
 
