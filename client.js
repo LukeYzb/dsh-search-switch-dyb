@@ -3992,6 +3992,13 @@ window.__ModuleLoader__.load({
 			"\tjustify-content: flex-start !important;",
 			"}",
 			"",
+			/* DSH 现在把审批按钮组包在带 margin-left:auto 的 .actions 里；清零并把按钮组排到最前 */
+			'[data-approval-key] [class*="actionRow"] > [class*="actions"] {',
+			"\tmargin-left: 0 !important;",
+			"\tjustify-content: flex-start !important;",
+			"\torder: -1 !important;",
+			"}",
+			"",
 			/* 提问卡：footer 是 space-between（页码、反馈、按钮组），整行反向即可把按钮组换到最左 */
 			'[data-question-key] footer:has([class*="footerActions"]) {',
 			"\tflex-direction: row-reverse !important;",

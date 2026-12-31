@@ -115,7 +115,10 @@ async function runDomSuite() {
 				<div data-composer-seat><div data-input-scroll>输入框高度 输入区噪声</div></div>
 			</div>
 			<div data-approval-key="approval:1">
-				<div><div class="mna1RW_actionRow"><button>拒绝</button></div></div>
+				<div><div class="mna1RW_actionRow"><div class="mna1RW_actions"><button>拒绝</button></div></div></div>
+			</div>
+			<div data-approval-key="approval:2">
+				<div><div class="mna1RW_actionRow"><label class="mna1RW_remember"><input type="checkbox" />记住选择</label><div class="mna1RW_actions"><button>允许</button></div></div></div>
 			</div>
 			<div id="header-host"></div>
 			<div id="grip-host"></div>
@@ -837,6 +840,13 @@ async function runDomSuite() {
 	check("approval anchor", actionsCss.includes("[data-approval-key]"));
 	check("question anchor", actionsCss.includes("[data-question-key] footer:has("));
 	check("plan review anchor", actionsCss.includes("[data-plan-review-key]"));
+	check(
+		"actions override approval group margin",
+		actionsCss.includes('[data-approval-key] [class*="actionRow"] > [class*="actions"]') &&
+			actionsCss.includes("margin-left: 0 !important"),
+		actionsCss,
+	);
+	check("actions place approval group first", actionsCss.includes("order: -1 !important"), actionsCss);
 	switches()[3].dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
 	await tick(80);
 	check("actions off removes styles", !parts().includes("actions"), parts().join(","));

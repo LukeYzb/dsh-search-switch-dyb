@@ -15,6 +15,7 @@ const path = require("node:path");
 const dom = new JSDOM(
 	`<!doctype html><html><head><style data-host-css>
 		.mna1RW_actionRow{justify-content:flex-end;display:flex}
+		.mna1RW_actions{margin-left:auto;justify-content:flex-end;display:flex}
 		.Mbwy4a_footer{justify-content:space-between;display:flex}
 		.LVzXQa_footer{justify-content:space-between;display:flex}
 	</style></head><body>
@@ -40,7 +41,10 @@ const dom = new JSDOM(
 				<div data-composer-seat><div data-input-scroll></div></div>
 			</div>
 			<div data-approval-key="approval:1">
-				<div><div class="mna1RW_strip">等待审批</div><div class="mna1RW_actionRow"><button>拒绝</button><button>允许一次</button></div></div>
+				<div><div class="mna1RW_strip">等待审批</div><div class="mna1RW_actionRow"><div class="mna1RW_actions"><button>拒绝</button><button>允许一次</button></div></div></div>
+			</div>
+			<div data-approval-key="approval:2">
+				<div><div class="mna1RW_actionRow"><label class="mna1RW_remember"><input type="checkbox" />记住选择</label><div class="mna1RW_actions"><button>拒绝</button><button>允许</button></div></div></div>
 			</div>
 			<div id="header-host"></div>
 			<div id="grip-host"></div>
@@ -332,6 +336,13 @@ const primitives = {
 	check("actions rule targets approval card", actionsCss.includes("[data-approval-key]"));
 	check("actions rule targets question footer", actionsCss.includes("[data-question-key] footer:has("));
 	check("actions rule targets plan review", actionsCss.includes("[data-plan-review-key]"));
+	check(
+		"actions override approval group margin",
+		actionsCss.includes('[data-approval-key] [class*="actionRow"] > [class*="actions"]') &&
+			actionsCss.includes("margin-left: 0 !important"),
+		actionsCss,
+	);
+	check("actions place approval group first", actionsCss.includes("order: -1 !important"), actionsCss);
 
 	const t = (key) => (dictionaries.zh[key] === undefined ? key : dictionaries.zh[key]);
 
